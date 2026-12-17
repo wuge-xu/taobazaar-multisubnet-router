@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36' fill='%2338bdf8' font-family='monospace'%3E%CF%84%3C/text%3E%3C/svg%3E" />
+  <title>TaoBazaar — Multi-Subnet AI Commodity &amp; dTAO Liquidity Router</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0f172a;
+      --panel-alt: #131f38;
+      --border: #1e293b;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #fbbf24;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: radial-gradient(circle at top right, #0f1d3a 0%, var(--bg) 55%);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1220px; margin: 0 auto; padding: 24px 20px 56px; }
+    header {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start;
+      gap: 16px; border-bottom: 1px solid var(--border); padding-bottom: 20px; margin-bottom: 22px;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.75rem; letter-spacing: -0.02em; }
+    .subtitle { color: var(--muted); font-size: 0.95rem; max-width: 720px; margin: 0; }
+    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; font-family: var(--mono);
+      background: #0c1a30; border: 1px solid #1e3a5f; color: var(--accent);
+    }
+    .badge.green { color: var(--accent-2); border-color: #14532d; background: #052e16; }
+    .badge.amber { color: var(--warn); border-color: #78350f; background: #291804; }
+    .grid-4 {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px; margin-bottom: 22px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .card h3 { margin: 0 0 6px; font-size: 0.78rem; text-transform: uppercase; color: var(--muted); letter-spacing: 0.05em; }
+    .metric { font-size: 1.45rem; font-weight: 700; font-family: var(--mono); }
+    .sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+    .controls {
+      display: grid; grid-template-columns: 1.4fr 1fr auto; gap: 14px; align-items: end;
+      background: var(--panel-alt); border: 1px solid var(--border); border-radius: 12px;
+      padding: 18px; margin-bottom: 22px;
+    }
+    @media (max-width: 820px) { .controls { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+    select, input[type="number"] {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #334155;
+      background: #091020; color: var(--text); font-size: 0.95rem; font-family: var(--mono);
+    }
+    button {
+      padding: 10px 18px; border-radius: 8px; border: 1px solid #0284c7;
+      background: #0369a1; color: #fff; font-weight: 600; cursor: pointer; font-size: 0.92rem;
+    }
+    button:hover { background: #0284c7; }
+    table {
+      width: 100%; border-collapse: collapse; background: var(--panel);
+      border: 1px solid var(--border); border-radius: 12px; overflow: hidden; margin-bottom: 22px;
+    }
+    th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); font-size: 0.86rem; }
+    th { background: #0c1426; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    td.num, th.num { text-align: right; font-family: var(--mono); }
+    .bar-bg { width: 90px; height: 7px; background: #1e293b; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .proof-box {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
+      font-family: var(--mono); font-size: 0.82rem;
+    }
+    .status-pass { color: var(--accent-2); font-weight: 700; }
+    .status-fail { color: #f87171; font-weight: 700; }
+    footer { margin-top: 24px; color: var(--muted); font-size: 0.82rem; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <h1>TaoBazaar — Multi-Subnet AI Commodity &amp; dTAO Router</h1>
+        <p class="subtitle">
+          End-user multi-subnet portfolio optimizer &amp; constant-product AMM router powered by
+          <strong>8 live Bittensor Finney subnets</strong> across Compute, Data, Reasoning, Agents, Quant, Vision, and Robotics.
+        </p>
+        <div class="badges">
+          <span class="badge green">LIVE_FINNEY_READONLY_SNAPSHOT (#9742291)</span>
+          <span class="badge">OFFLINE_CONSTANT_PRODUCT_AMM_SIMULATION</span>
+          <span class="badge amber">$0.00 Gas / Zero-TAO Read-Only</span>
+        </div>
+      </div>
+      <div style="text-align:right; font-family:var(--mono); font-size:0.8rem; color:var(--muted);">
+        <div>Captured: 2026-12-17T12:52:44Z</div>
+        <div>RPC: https://entrypoint-finney.opentensor.ai:443</div>
+        <div>Integrated Subnets: <strong>8</strong></div>
+      </div>
+    </header>
+
+    <section class="grid-4">
+      <div class="card">
+        <h3>Subnets Utilized</h3>
+        <div class="metric" id="m-subnets">8</div>
+        <div class="sub" id="m-verticals">7 AI commodity verticals</div>
+      </div>
+      <div class="card">
+        <h3>Total Alpha Basket</h3>
+        <div class="metric" id="m-alpha">-</div>
+        <div class="sub" id="m-budget">For 25.00 TAO budget</div>
+      </div>
+      <div class="card">
+        <h3>Weighted Avg Slippage</h3>
+        <div class="metric" id="m-slippage">-</div>
+        <div class="sub">Constant-product k = τ × α</div>
+      </div>
+      <div class="card">
+        <h3>Finney Head Block</h3>
+        <div class="metric">#9742291</div>
+        <div class="sub">SHA-256 Receipt Sealed</div>
+      </div>
+    </section>
+
+    <section class="controls">
+      <div>
+        <label for="strategy-select">AI Commodity / dTAO Strategy Profile</label>
+        <select id="strategy-select"></select>
+      </div>
+      <div>
+        <label for="budget-input">Allocation Budget (TAO)</label>
+        <input id="budget-input" type="number" min="0.1" max="50000" step="0.5" value="25" />
+      </div>
+      <div>
+        <button id="route-btn" type="button">Optimize Route</button>
+      </div>
+    </section>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Subnet</th>
+          <th>Vertical &amp; Commodity Role</th>
+          <th class="num">Pool Depth (τ)</th>
+          <th class="num">Spot (τ/α)</th>
+          <th class="num">Allocated (τ)</th>
+          <th>Share</th>
+          <th class="num">Alpha Out</th>
+          <th class="num">Slippage</th>
+          <th class="num">Active Nodes</th>
+        </tr>
+      </thead>
+      <tbody id="route-tbody"></tbody>
+    </table>
+
+    <section class="proof-box">
+      <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px;">
+        <strong>Client-Side WebCrypto Canonical SHA-256 Verification</strong>
+        <span id="verify-status">Checking...</span>
+      </div>
+      <div>Expected Digest: <span id="expected-digest">b06663a6fa28f31741ad536ca305c0c69e2733f48b667719ba3b295bee0177c2</span></div>
+      <div>Computed Digest: <span id="actual-digest">computing...</span></div>
+    </section>
+
+    <footer>
+      TaoBazaar (2026 Bittensor Global Hackathon — Track 3: Build with Bittensor Subnets) · MIT License · On-chain Finney data is read-only &amp; AMM swaps are explicitly labelled simulations.
+    </footer>
+  </div>
+
+  <script>
+    const SNAPSHOT = {"schema_version": "taobazaar/v1", "component_labels": {"onchain_data": "LIVE_FINNEY_READONLY_SNAPSHOT", "amm_routing": "OFFLINE_CONSTANT_PRODUCT_AMM_SIMULATION"}, "captured_at_utc": "2026-12-17T12:52:44Z", "zero_tao_spent": true, "network": "finney", "head_block": {"block_number": 9742291, "parent_hash": "0xdf1329de88fd991bc7057bf7db4b4273b57db282adf5ed83cbf06110785ef577", "endpoint": "https://entrypoint-finney.opentensor.ai:443", "latency_ms": 938.89}, "dynamic_info_rpc": {"endpoint": "https://entrypoint-finney.opentensor.ai:443", "latency_ms": 2140.55, "total_network_subnets": 140}, "integrated_subnet_count": 8, "subnets": [{"netuid": 64, "subnet_name": "Chutes", "token_symbol": "ش", "vertical": "Compute", "commodity_role": "Serverless GPU & LLM Inference Execution (Chutes)", "tempo": 360, "blocks_since_last_step": 288, "emission_tao_per_block": 0.0, "tao_in": 184643.769997403, "alpha_in": 3318123.767640528, "alpha_out": 3639095.411687234, "spot_price_tao": 0.055647041, "moving_price": 0.0561644556, "subnet_volume_tao": 5256024.091472722, "subnet_url": "https://chutes.ai", "github_repo": "https://github.com/chutesai/chutes", "description": "Breakthrough Serverless Compute for AI, At Scale.", "capacity": {"total_neurons": 256, "active_neurons": 13, "validator_permits": 21, "active_miners_with_axon": 0, "unique_network_prefixes": 0, "axon_protocols": {}, "total_stake_tao": 1535889.409, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 2367.9}}, {"netuid": 4, "subnet_name": "Targon", "token_symbol": "δ", "vertical": "Compute", "commodity_role": "Verified Confidential Compute Marketplace (Targon)", "tempo": 360, "blocks_since_last_step": 228, "emission_tao_per_block": 0.0, "tao_in": 132915.150969913, "alpha_in": 2726282.184584135, "alpha_out": 4246937.084199381, "spot_price_tao": 0.048753262, "moving_price": 0.049145050813, "subnet_volume_tao": 2591656.054288874, "subnet_url": "https://targon.com", "github_repo": "https://github.com/manifold-inc/targon", "description": "Incentivized Compute Marketplace powered by the Targon Virtual Machine (TVM).", "capacity": {"total_neurons": 256, "active_neurons": 9, "validator_permits": 15, "active_miners_with_axon": 0, "unique_network_prefixes": 0, "axon_protocols": {}, "total_stake_tao": 1868238.7281, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 1723.2}}, {"netuid": 13, "subnet_name": "Data Universe", "token_symbol": "ν", "vertical": "Data", "commodity_role": "Real-Time Social & Web Data Scraping (Data Universe)", "tempo": 360, "blocks_since_last_step": 237, "emission_tao_per_block": 0.0, "tao_in": 15461.451301453, "alpha_in": 4605703.829534309, "alpha_out": 2090726.285029322, "spot_price_tao": 0.003357022, "moving_price": 0.003376858309, "subnet_volume_tao": 985688.675124336, "subnet_url": "https://datauniverse.macrocosmos.ai/", "github_repo": "https://github.com/macrocosm-os/data-universe", "description": "Scraping the world's social media data", "capacity": {"total_neurons": 256, "active_neurons": 48, "validator_permits": 8, "active_miners_with_axon": 34, "unique_network_prefixes": 6, "axon_protocols": {"p4": 34}, "total_stake_tao": 508124.8763, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 2050.18}}, {"netuid": 1, "subnet_name": "Apex", "token_symbol": "α", "vertical": "Reasoning", "commodity_role": "Multi-Step Prompting & General Intelligence (Apex)", "tempo": 99, "blocks_since_last_step": 71, "emission_tao_per_block": 0.0, "tao_in": 19822.477231862, "alpha_in": 4087165.396362308, "alpha_out": 2506492.629999395, "spot_price_tao": 0.004849933, "moving_price": 0.004878821783, "subnet_volume_tao": 867959.01950534, "subnet_url": "https://apex.macrocosmos.ai", "github_repo": "https://github.com/macrocosm-os/apex", "description": "The general intelligence platform", "capacity": {"total_neurons": 256, "active_neurons": 9, "validator_permits": 11, "active_miners_with_axon": 0, "unique_network_prefixes": 0, "axon_protocols": {}, "total_stake_tao": 562959.9055, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 1635.56}}, {"netuid": 114, "subnet_name": "bitts.io", "token_symbol": "Є", "vertical": "Agents", "commodity_role": "Autonomous Multi-Agent Orchestration (bitts.io)", "tempo": 360, "blocks_since_last_step": 338, "emission_tao_per_block": 0.0, "tao_in": 10096.318909085, "alpha_in": 654883.46763919, "alpha_out": 2367026.993595655, "spot_price_tao": 0.01541697, "moving_price": 0.016752253985, "subnet_volume_tao": 408120.153007432, "subnet_url": "https://bitts.io", "github_repo": "https://github.com/DendriteHQ/SOMA", "description": "Agents owned by no one, open to everyone.", "capacity": {"total_neurons": 256, "active_neurons": 9, "validator_permits": 15, "active_miners_with_axon": 0, "unique_network_prefixes": 0, "axon_protocols": {}, "total_stake_tao": 1006671.3342, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 2243.27}}, {"netuid": 8, "subnet_name": "Vanta", "token_symbol": "θ", "vertical": "Quant", "commodity_role": "Decentralized Financial & Market Signals (Vanta)", "tempo": 360, "blocks_since_last_step": 232, "emission_tao_per_block": 0.0, "tao_in": 93534.285202827, "alpha_in": 2574438.4704974, "alpha_out": 4229506.919020156, "spot_price_tao": 0.036331917, "moving_price": 0.03642250062, "subnet_volume_tao": 1636280.549388962, "subnet_url": "https://www.vantanetwork.io/", "github_repo": "https://github.com/taoshidev/vanta-network", "description": "The first decentralized & trustless liquidity and execution engine for prop firms and traders", "capacity": {"total_neurons": 256, "active_neurons": 12, "validator_permits": 15, "active_miners_with_axon": 0, "unique_network_prefixes": 0, "axon_protocols": {}, "total_stake_tao": 2127848.5485, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 2120.22}}, {"netuid": 44, "subnet_name": "Score", "token_symbol": "ף", "vertical": "Vision", "commodity_role": "Computer Vision & Video Intelligence (Score)", "tempo": 360, "blocks_since_last_step": 268, "emission_tao_per_block": 0.0, "tao_in": 56472.494046939, "alpha_in": 2321183.254659213, "alpha_out": 4396059.334107098, "spot_price_tao": 0.024329184, "moving_price": 0.025475093862, "subnet_volume_tao": 2563917.285589718, "subnet_url": "https://www.wearescore.com/", "github_repo": "https://github.com/score-technologies/turbovision", "description": "Making every camera intelligent", "capacity": {"total_neurons": 256, "active_neurons": 24, "validator_permits": 13, "active_miners_with_axon": 6, "unique_network_prefixes": 3, "axon_protocols": {"p4": 6}, "total_stake_tao": 1050790.9369, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 1938.78}}, {"netuid": 80, "subnet_name": "OpenRoboto", "token_symbol": "ى", "vertical": "Robotics", "commodity_role": "Embodied Robotics & Spatial Control Models (OpenRoboto)", "tempo": 360, "blocks_since_last_step": 304, "emission_tao_per_block": 0.0, "tao_in": 5370.2302078, "alpha_in": 506978.486828438, "alpha_out": 2615886.252892872, "spot_price_tao": 0.01059262, "moving_price": 0.011121245101, "subnet_volume_tao": 504158.513324916, "subnet_url": "https://www.openroboto.ai/", "github_repo": "https://github.com/openroboto-ai/openroboto-subnet", "description": "An open competition on Bittensor for continuously improving robotics models and collecting egocentric data", "capacity": {"total_neurons": 256, "active_neurons": 10, "validator_permits": 18, "active_miners_with_axon": 0, "unique_network_prefixes": 0, "axon_protocols": {}, "total_stake_tao": 1405137.535, "rpc_endpoint": "https://entrypoint-finney.opentensor.ai:443", "rpc_latency_ms": 1515.09}}], "sample_route": {"mode": "OFFLINE_CONSTANT_PRODUCT_AMM_SIMULATION", "strategy": "balanced_ai_stack", "strategy_label": "Balanced Multi-Subnet AI Stack (All 8 Subnets)", "budget_tao": 25.0, "subnets_utilized": 8, "distinct_verticals": ["Agents", "Compute", "Data", "Quant", "Reasoning", "Robotics", "Vision"], "total_alpha_basket": 1588.762464, "weighted_avg_slippage_bps": 0.63, "routes": [{"netuid": 64, "subnet_name": "Chutes", "token_symbol": "ش", "vertical": "Compute", "commodity_role": "Serverless GPU & LLM Inference Execution (Chutes)", "tao_allocated": 8.0, "share_pct": 32.0, "alpha_received": 143.757031, "spot_price_tao": 0.055647041, "effective_price_tao": 0.055649452, "slippage_bps": 0.43, "pool_tao_in": 184643.769997403, "pool_alpha_in": 3318123.767640528, "active_neurons": 13, "active_miners_with_axon": 0}, {"netuid": 4, "subnet_name": "Targon", "token_symbol": "δ", "vertical": "Compute", "commodity_role": "Verified Confidential Compute Marketplace (Targon)", "tao_allocated": 6.75, "share_pct": 27.0, "alpha_received": 138.445242, "spot_price_tao": 0.048753262, "effective_price_tao": 0.048755738, "slippage_bps": 0.51, "pool_tao_in": 132915.150969913, "pool_alpha_in": 2726282.184584135, "active_neurons": 9, "active_miners_with_axon": 0}, {"netuid": 8, "subnet_name": "Vanta", "token_symbol": "θ", "vertical": "Quant", "commodity_role": "Decentralized Financial & Market Signals (Vanta)", "tao_allocated": 2.5, "share_pct": 10.0, "alpha_received": 68.808182, "spot_price_tao": 0.036331917, "effective_price_tao": 0.036332888, "slippage_bps": 0.27, "pool_tao_in": 93534.285202827, "pool_alpha_in": 2574438.4704974, "active_neurons": 12, "active_miners_with_axon": 0}, {"netuid": 1, "subnet_name": "Apex", "token_symbol": "α", "vertical": "Reasoning", "commodity_role": "Multi-Step Prompting & General Intelligence (Apex)", "tao_allocated": 2.0, "share_pct": 8.0, "alpha_received": 412.335251, "spot_price_tao": 0.004849933, "effective_price_tao": 0.004850422, "slippage_bps": 1.01, "pool_tao_in": 19822.477231862, "pool_alpha_in": 4087165.396362308, "active_neurons": 9, "active_miners_with_axon": 0}, {"netuid": 13, "subnet_name": "Data Universe", "token_symbol": "ν", "vertical": "Data", "commodity_role": "Real-Time Social & Web Data Scraping (Data Universe)", "tao_allocated": 2.0, "share_pct": 8.0, "alpha_received": 595.688988, "spot_price_tao": 0.003357022, "effective_price_tao": 0.003357457, "slippage_bps": 1.29, "pool_tao_in": 15461.451301453, "pool_alpha_in": 4605703.829534309, "active_neurons": 48, "active_miners_with_axon": 34}, {"netuid": 44, "subnet_name": "Score", "token_symbol": "ף", "vertical": "Vision", "commodity_role": "Computer Vision & Video Intelligence (Score)", "tao_allocated": 1.5, "share_pct": 6.0, "alpha_received": 61.652712, "spot_price_tao": 0.024329184, "effective_price_tao": 0.02432983, "slippage_bps": 0.27, "pool_tao_in": 56472.494046939, "pool_alpha_in": 2321183.254659213, "active_neurons": 24, "active_miners_with_axon": 6}, {"netuid": 114, "subnet_name": "bitts.io", "token_symbol": "Є", "vertical": "Agents", "commodity_role": "Autonomous Multi-Agent Orchestration (bitts.io)", "tao_allocated": 1.5, "share_pct": 6.0, "alpha_received": 97.280929, "spot_price_tao": 0.01541697, "effective_price_tao": 0.015419261, "slippage_bps": 1.49, "pool_tao_in": 10096.318909085, "pool_alpha_in": 654883.46763919, "active_neurons": 9, "active_miners_with_axon": 0}, {"netuid": 80, "subnet_name": "OpenRoboto", "token_symbol": "ى", "vertical": "Robotics", "commodity_role": "Embodied Robotics & Spatial Control Models (OpenRoboto)", "tao_allocated": 0.75, "share_pct": 3.0, "alpha_received": 70.794129, "spot_price_tao": 0.01059262, "effective_price_tao": 0.010594099, "slippage_bps": 1.4, "pool_tao_in": 5370.2302078, "pool_alpha_in": 506978.486828438, "active_neurons": 10, "active_miners_with_axon": 0}]}, "canonical_sha256": "b06663a6fa28f31741ad536ca305c0c69e2733f48b667719ba3b295bee0177c2"};
+    const STRATEGIES = {"balanced_ai_stack": {"label": "Balanced Multi-Subnet AI Stack (All 8 Subnets)", "description": "Allocates across Compute, Data, Reasoning, Agents, Quant, Vision, and Robotics while penalizing AMM slippage.", "vertical_weights": {"Compute": 0.28, "Data": 0.16, "Reasoning": 0.14, "Agents": 0.14, "Quant": 0.12, "Vision": 0.08, "Robotics": 0.08}, "slippage_aversion": 1.0}, "agent_pipeline": {"label": "Autonomous AI Agent Stack (Compute + Data + Agents + Reasoning)", "description": "Prioritizes Chutes/Targon compute, Data Universe retrieval, Apex reasoning, and bitts.io agent coordination.", "vertical_weights": {"Compute": 0.34, "Data": 0.24, "Agents": 0.22, "Reasoning": 0.14, "Quant": 0.06, "Vision": 0.0, "Robotics": 0.0}, "slippage_aversion": 0.8}, "low_slippage_yield": {"label": "Deep-Liquidity dTAO Yield Allocator", "description": "Maximizes pool depth and 24h TAO turnover while keeping per-subnet AMM price impact minimal.", "vertical_weights": {"Compute": 0.32, "Quant": 0.22, "Vision": 0.16, "Data": 0.1, "Reasoning": 0.1, "Agents": 0.06, "Robotics": 0.04}, "slippage_aversion": 2.2}, "embodied_quant_frontier": {"label": "Frontier Quant, Vision & Robotics Basket", "description": "Focuses on specialized non-LLM digital commodities: Vanta Quant, Score Vision, OpenRoboto, plus Targon compute.", "vertical_weights": {"Quant": 0.26, "Vision": 0.26, "Robotics": 0.24, "Compute": 0.14, "Data": 0.1, "Reasoning": 0.0, "Agents": 0.0}, "slippage_aversion": 0.7}};
+
+    const CATALOG_META = {
+      64: { vertical: "Compute", role: "Serverless GPU & LLM Inference (Chutes)" },
+      4:  { vertical: "Compute", role: "Confidential Compute Marketplace (Targon)" },
+      13: { vertical: "Data", role: "Real-Time Social & Web Data (Data Universe)" },
+      1:  { vertical: "Reasoning", role: "General Intelligence & Prompting (Apex)" },
+      114:{ vertical: "Agents", role: "Autonomous AI Agents (bitts.io)" },
+      8:  { vertical: "Quant", role: "Decentralized Quant Signals (Vanta)" },
+      44: { vertical: "Vision", role: "Computer Vision Intelligence (Score)" },
+      80: { vertical: "Robotics", role: "Embodied Robotics Models (OpenRoboto)" }
+    };
+
+    function quoteSwap(taoIn, alphaIn, deltaTao) {
+      const spot = taoIn / alphaIn;
+      if (deltaTao <= 0) return { alphaOut: 0, spot, eff: spot, slippageBps: 0 };
+      const k = taoIn * alphaIn;
+      const newTao = taoIn + deltaTao;
+      const newAlpha = k / newTao;
+      const alphaOut = alphaIn - newAlpha;
+      const eff = deltaTao / alphaOut;
+      const slippageBps = Math.max(0, ((eff - spot) / spot) * 10000);
+      return { alphaOut, spot, eff, slippageBps };
+    }
+
+    function scoreSubnet(s, stratKey) {
+      const st = STRATEGIES[stratKey];
+      const meta = CATALOG_META[s.netuid] || { vertical: "Compute" };
+      const vw = st.vertical_weights[meta.vertical] || 0;
+      if (vw <= 0) return 0;
+      const taoIn = Math.max(Number(s.tao_in || 0), 1);
+      const vol = Math.max(Number(s.subnet_volume_tao || 0), 0);
+      const em = Math.max(Number(s.emission_tao_per_block || 0), 0);
+      const activeN = Math.max(Number((s.capacity && s.capacity.active_neurons) || 0), 1);
+      const liq = Math.pow(taoIn, 0.35) / 10;
+      const turn = 1 + Math.pow(Math.min(vol / taoIn, 200), 0.25) * 0.2;
+      const emSc = 1 + Math.min(em * 5, 2);
+      const capSc = 1 + Math.min(activeN / 256, 1) * 0.25;
+      return vw * Math.pow(liq, st.slippage_aversion) * turn * emSc * capSc;
+    }
+
+    function runOptimize() {
+      const stratKey = document.getElementById("strategy-select").value;
+      const budget = Math.max(0.1, Number(document.getElementById("budget-input").value || 25));
+      const st = STRATEGIES[stratKey];
+      const eligible = SNAPSHOT.subnets
+        .map(s => ({ s, sc: scoreSubnet(s, stratKey) }))
+        .filter(x => x.sc > 0 && x.s.tao_in > 0 && x.s.alpha_in > 0);
+
+      const totalRaw = eligible.reduce((acc, x) => acc + x.sc, 0);
+      const targetShare = Object.fromEntries(eligible.map(x => [x.s.netuid, x.sc / totalRaw]));
+      const alloc = Object.fromEntries(eligible.map(x => [x.s.netuid, 0]));
+      const steps = 100;
+      const tranche = budget / steps;
+      for (let i = 0; i < steps; i++) {
+        let bestId = eligible[0].s.netuid;
+        let bestMarg = -1;
+        for (const item of eligible) {
+          const nid = item.s.netuid;
+          const curShare = alloc[nid] / budget;
+          const q = quoteSwap(item.s.tao_in, item.s.alpha_in, alloc[nid] + tranche);
+          const deficit = Math.max(targetShare[nid] - curShare, 0) + (targetShare[nid] * 0.01);
+          const pen = 1 + (q.slippageBps / 50) * st.slippage_aversion;
+          const marg = deficit / pen;
+          if (marg > bestMarg) {
+            bestMarg = marg;
+            bestId = nid;
+          }
+        }
+        alloc[bestId] += tranche;
+      }
+
+      const rows = eligible
+        .map(x => x.s)
+        .filter(s => alloc[s.netuid] > 1e-9)
+        .map(s => {
+          const amt = alloc[s.netuid];
+          const q = quoteSwap(s.tao_in, s.alpha_in, amt);
+          const meta = CATALOG_META[s.netuid] || { vertical: s.vertical, role: s.commodity_role };
+          return { s, amt, q, meta };
+        })
+        .sort((a, b) => b.amt - a.amt);
+
+      let totalAlpha = 0;
+      let slipWeighted = 0;
+      const verts = new Set();
+      const tbody = document.getElementById("route-tbody");
+      tbody.innerHTML = "";
+      for (const r of rows) {
+        totalAlpha += r.q.alphaOut;
+        slipWeighted += r.q.slippageBps * r.amt;
+        verts.add(r.meta.vertical);
+        const pct = (r.amt / budget) * 100;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>SN${r.s.netuid} · ${r.s.subnet_name}</strong> <span style="color:var(--muted)">(${r.s.token_symbol})</span></td>
+          <td><span class="badge">${r.meta.vertical}</span> ${r.meta.role}</td>
+          <td class="num">${Number(r.s.tao_in).toLocaleString(undefined, {maximumFractionDigits:1})} τ</td>
+          <td class="num">${r.q.spot.toFixed(6)}</td>
+          <td class="num"><strong>${r.amt.toFixed(2)} τ</strong></td>
+          <td><span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, pct * 2).toFixed(1)}%"></span></span>${pct.toFixed(1)}%</td>
+          <td class="num">${r.q.alphaOut.toFixed(2)}</td>
+          <td class="num">${r.q.slippageBps.toFixed(2)} bps</td>
+          <td class="num">${(r.s.capacity && r.s.capacity.active_neurons) || 0}/${(r.s.capacity && r.s.capacity.total_neurons) || 256}</td>
+        `;
+        tbody.appendChild(tr);
+      }
+      document.getElementById("m-subnets").textContent = String(rows.length);
+      document.getElementById("m-verticals").textContent = `${verts.size} distinct verticals`;
+      document.getElementById("m-alpha").textContent = `${totalAlpha.toFixed(2)} α`;
+      document.getElementById("m-budget").textContent = `For ${budget.toFixed(2)} TAO budget`;
+      document.getElementById("m-slippage").textContent = `${(slipWeighted / budget).toFixed(2)} bps`;
+    }
+
+    function sortKeysDeep(val) {
+      if (Array.isArray(val)) return val.map(sortKeysDeep);
+      if (val && typeof val === "object") {
+        const out = {};
+        for (const k of Object.keys(val).sort()) out[k] = sortKeysDeep(val[k]);
+        return out;
+      }
+      return val;
+    }
+
+    async function verifyReceipt() {
+      const statusEl = document.getElementById("verify-status");
+      const actualEl = document.getElementById("actual-digest");
+      try {
+        const clean = { ...SNAPSHOT };
+        const expected = clean.canonical_sha256;
+        delete clean.canonical_sha256;
+        const canonical = JSON.stringify(sortKeysDeep(clean));
+        const buf = new TextEncoder().encode(canonical);
+        const hashBuf = await crypto.subtle.digest("SHA-256", buf);
+        const hex = Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, "0")).join("");
+        actualEl.textContent = hex;
+        if (hex === expected) {
+          statusEl.textContent = "WEBCRYPTO SHA-256 VERIFIED";
+          statusEl.className = "status-pass";
+        } else {
+          statusEl.textContent = "MISMATCH (canonical float formatting)";
+          statusEl.className = "status-fail";
+        }
+      } catch (err) {
+        actualEl.textContent = String(err);
+        statusEl.textContent = "ERROR";
+        statusEl.className = "status-fail";
+      }
+    }
+
+    const sel = document.getElementById("strategy-select");
+    for (const [k, v] of Object.entries(STRATEGIES)) {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = v.label;
+      sel.appendChild(opt);
+    }
+    document.getElementById("route-btn").addEventListener("click", runOptimize);
+    sel.addEventListener("change", runOptimize);
+    runOptimize();
+    verifyReceipt();
+  </script>
+</body>
+</html>
