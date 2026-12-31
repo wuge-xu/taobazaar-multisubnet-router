@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36' fill='%2338bdf8' font-family='monospace'%3E%CF%84%3C/text%3E%3C/svg%3E" />
+  <title>TaoBazaar — Where Does Slippage Come From?</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: #0e1729;
+      --surface-2: #132038;
+      --line: rgba(148, 163, 184, 0.16);
+      --line-strong: rgba(148, 163, 184, 0.28);
+      --text: #eef2f7;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --mint: #34d399;
+      --amber: #fbbf24;
+      --danger: #f87171;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+      font-family: var(--font);
+      background: radial-gradient(circle at top right, #101f3d 0%, var(--bg) 52%);
+      color: var(--text);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .skip-link {
+      position: absolute;
+      left: -9999px;
+      top: 8px;
+      background: #0369a1;
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: 8px;
+      z-index: 100;
+      font-weight: 600;
+    }
+    .skip-link:focus { left: 12px; }
+
+    .wrap {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 20px 44px;
+    }
+
+    /* Compact judge-first header */
+    header {
+      margin-bottom: 14px;
+    }
+
+    .top-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px 12px;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .brand-tag {
+      color: var(--accent);
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .top-links {
+      display: flex;
+      gap: 12px;
+      font-family: var(--font);
+      font-size: 0.8rem;
+      font-weight: 600;
+    }
+
+    h1 {
+      margin: 0 0 4px;
+      font-size: clamp(1.22rem, 3.2vw, 1.75rem);
+      line-height: 1.22;
+      letter-spacing: -0.02em;
+    }
+
+    .lead {
+      margin: 0;
+      color: var(--muted);
+      font-size: clamp(0.84rem, 1.8vw, 0.95rem);
+      max-width: 68ch;
+    }
+
+    /* Banners (only visible on invalid link or unavailable calculator) */
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      margin: 10px 0 12px;
+      font-size: 0.84rem;
+    }
+    .banner.visible { display: flex; }
+    .banner.warn {
+      background: rgba(146, 64, 14, 0.25);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+      color: #fde68a;
+    }
+    .banner.error {
+      background: rgba(153, 27, 27, 0.28);
+      border: 1px solid rgba(248, 113, 113, 0.45);
+      color: #fecaca;
+    }
+    .banner-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    /* Compact 3-way segmented navigation */
+    .step-nav {
+      margin-bottom: 14px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 4px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid var(--line);
+    }
+
+    .seg-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 44px;
+      padding: 7px 6px;
+      border: 0;
+      border-radius: 9px;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .seg-btn:hover {
+      color: var(--text);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .seg-btn[aria-selected="true"] {
+      background: #0c2a4a;
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+
+    .seg-label {
+      font-size: 0.84rem;
+      font-weight: 700;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    .seg-sub {
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+
+    .seg-btn[aria-selected="true"] .seg-sub {
+      color: var(--accent);
+    }
+
+    /* Primary comparison stage (minimal chrome, above the fold) */
+    .stage {
+      padding: 4px 0 16px;
+    }
+
+    .stage-q {
+      margin: 0 0 2px;
+      font-size: clamp(1rem, 2.2vw, 1.2rem);
+      font-weight: 700;
+      line-height: 1.28;
+    }
+
+    .stage-note {
+      margin: 0 0 12px;
+      font-size: 0.84rem;
+      color: var(--muted);
+    }
+
+    .pair-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 12px 14px;
+    }
+
+    .stat-card.accent {
+      background: linear-gradient(180deg, rgba(14, 38, 68, 0.9), rgba(14, 23, 41, 0.95));
+      border-color: rgba(56, 189, 248, 0.35);
+    }
+
+    .stat-card.warn {
+      background: linear-gradient(180deg, rgba(52, 34, 9, 0.8), rgba(14, 23, 41, 0.95));
+      border-color: rgba(251, 191, 36, 0.38);
+    }
+
+    .stat-kicker {
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .stat-val {
+      font-family: var(--mono);
+      font-size: clamp(1.3rem, 4.2vw, 1.85rem);
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text);
+    }
+
+    .stat-sub {
+      margin-top: 4px;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .delta-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 4px 10px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: var(--surface-2);
+      border-left: 3px solid var(--accent);
+      margin-bottom: 14px;
+      font-size: 0.86rem;
+    }
+
+    .delta-strip.warn {
+      border-left-color: var(--amber);
+    }
+
+    .delta-main {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .delta-detail {
+      color: var(--muted);
+      font-size: 0.82rem;
+    }
+
+    /* Same-scale dynamic bar chart */
+    .chart-block {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: rgba(14, 23, 41, 0.75);
+      border: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+
+    .chart-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .chart-rows {
+      display: grid;
+      gap: 9px;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: minmax(108px, 175px) 1fr auto;
+      gap: 10px;
+      align-items: center;
+      font-size: 0.82rem;
+    }
+
+    .chart-label {
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .chart-track {
+      height: 11px;
+      border-radius: 999px;
+      background: rgba(148, 163, 184, 0.14);
+      overflow: hidden;
+    }
+
+    .chart-fill {
+      height: 100%;
+      min-width: 4px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--mint));
+      transition: width 0.35s ease;
+    }
+
+    .chart-fill.amber {
+      background: linear-gradient(90deg, #f59e0b, var(--amber));
+    }
+
+    .chart-fill.muted {
+      background: #64748b;
+    }
+
+    .chart-num {
+      font-family: var(--mono);
+      font-weight: 700;
+      font-size: 0.8rem;
+      min-width: 70px;
+      text-align: right;
+    }
+
+    .chart-axis {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px dashed var(--line);
+      font-family: var(--mono);
+      font-size: 0.7rem;
+      color: var(--muted);
+    }
+
+    /* Secondary controls & details (pushed below the primary takeaway) */
+    .secondary-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .btn-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .btn, .btn-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--line-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+    }
+
+    .btn:hover, .btn-link:hover {
+      border-color: var(--accent);
+      background: var(--surface-2);
+      text-decoration: none;
+    }
+
+    .btn.primary, .btn-link.primary {
+      background: #0369a1;
+      border-color: #0284c7;
+      color: #fff;
+    }
+
+    .btn.primary:hover, .btn-link.primary:hover {
+      background: #0284c7;
+    }
+
+    .btn[disabled] {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .kbd-hint {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    kbd {
+      display: inline-block;
+      padding: 1px 5px;
+      border-radius: 4px;
+      border: 1px solid var(--line-strong);
+      background: #091020;
+      color: var(--text);
+      font-size: 0.72rem;
+    }
+
+    /* Clean border-light breakdown table */
+    .section-title {
+      font-size: 0.78rem;
+      font-family: var(--mono);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin: 0 0 8px;
+    }
+
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      margin-bottom: 14px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 520px;
+    }
+
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--line);
+      font-size: 0.82rem;
+    }
+
+    tbody tr:last-child td { border-bottom: 0; }
+
+    th {
+      color: var(--muted);
+      font-size: 0.71rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      font-weight: 600;
+    }
+
+    td.num, th.num {
+      text-align: right;
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+
+    tr.row-focus { background: rgba(56, 189, 248, 0.11); }
+    tr.row-warn { background: rgba(251, 191, 36, 0.11); }
+
+    .step-footnote {
+      margin: 0 0 20px;
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+
+    /* Short Pitch section (direct-linkable via #pitch) */
+    .pitch-section {
+      margin-top: 22px;
+      padding-top: 20px;
+      border-top: 1px solid var(--line-strong);
+      scroll-margin-top: 16px;
+    }
+
+    .pitch-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px 12px;
+      margin-bottom: 12px;
+    }
+
+    .pitch-head h2 {
+      margin: 0;
+      font-size: clamp(1.06rem, 2.4vw, 1.3rem);
+      letter-spacing: -0.01em;
+    }
+
+    .pitch-kicker {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .pitch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 20px;
+      margin-bottom: 14px;
+    }
+
+    .pitch-item h3 {
+      margin: 0 0 4px;
+      font-size: 0.88rem;
+      color: var(--text);
+    }
+
+    .pitch-item p {
+      margin: 0;
+      font-size: 0.84rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    .pitch-scope {
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(14, 23, 41, 0.72);
+      border: 1px solid var(--line);
+      font-size: 0.81rem;
+      color: var(--muted);
+      line-height: 1.5;
+      margin-bottom: 18px;
+    }
+
+    .pitch-scope strong {
+      color: var(--text);
+    }
+
+    /* Verification & embedded workbench section */
+    .verify-section {
+      padding-top: 16px;
+      border-top: 1px solid var(--line);
+      display: grid;
+      gap: 12px;
+    }
+
+    .verify-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .verify-meta {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .verify-meta strong {
+      color: var(--text);
+    }
+
+    .frame-shell {
+      border: 1px solid var(--line-strong);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #070b14;
+      height: 600px;
+      transition: height 0.2s ease;
+    }
+
+    .frame-shell.collapsed {
+      height: 0;
+      border-width: 0;
+      visibility: hidden;
+    }
+
+    .frame-shell iframe {
+      width: 100%;
+      height: 600px;
+      border: 0;
+      display: block;
+    }
+
+    .digest-row {
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      color: var(--muted);
+      word-break: break-all;
+      line-height: 1.55;
+    }
+
+    .status-pass { color: var(--mint); font-weight: 700; }
+    .status-fail { color: var(--danger); font-weight: 700; }
+
+    footer {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 0.78rem;
+      line-height: 1.55;
+    }
+
+    @media (max-width: 640px) {
+      .wrap { padding: 12px 14px 32px; }
+      header { margin-bottom: 10px; }
+      .top-links { display: none; }
+      .step-nav { margin-bottom: 10px; }
+      .seg-sub { display: none; }
+      .seg-label { font-size: 0.78rem; }
+      .stage-note { margin-bottom: 10px; font-size: 0.8rem; }
+      .stat-card { padding: 10px 11px; }
+      .delta-strip { padding: 8px 11px; margin-bottom: 10px; }
+      .chart-block { padding: 10px 11px; margin-bottom: 12px; }
+      .chart-row { grid-template-columns: minmax(86px, 118px) 1fr auto; gap: 7px; font-size: 0.76rem; }
+      .chart-num { min-width: 62px; font-size: 0.75rem; }
+      .pitch-grid { grid-template-columns: 1fr; gap: 12px; }
+      .kbd-hint { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#step-panel">Skip to comparison results</a>
+
+  <div class="wrap">
+    <header>
+      <div class="top-meta">
+        <span><span class="brand-tag">TaoBazaar</span> · 17 Dec 2026 Snapshot (#9,742,291) · Offline, Read-Only, No Transactions</span>
+        <span class="top-links">
+          <a href="#pitch">Short Pitch</a>
+          <a href="./index.html">Open Workbench</a>
+          <a href="https://github.com/wuge-xu/taobazaar-multisubnet-router" target="_blank" rel="noopener noreferrer">Code</a>
+        </span>
+      </div>
+      <h1>Where does slippage hide in a TAO basket?</h1>
+      <p class="lead">
+        Compare eight Bittensor pools and see how much one thin pool can add to the average. One basis point (bp) is 0.01%.
+      </p>
+    </header>
+
+    <div id="route-banner" class="banner warn" role="alert">
+      <div id="route-banner-msg"></div>
+      <div class="banner-actions">
+        <button id="reset-route-btn" class="btn" type="button">Reset to Step 1</button>
+        <a class="btn-link primary" href="./index.html">Open Workbench</a>
+      </div>
+    </div>
+
+    <div id="engine-banner" class="banner error" role="alert">
+      <div id="engine-banner-msg"></div>
+      <div class="banner-actions">
+        <a class="btn-link primary" href="./index.html">Open Local Workbench</a>
+        <a class="btn-link" href="https://wuge-xu.github.io/taobazaar-multisubnet-router/" target="_blank" rel="noopener noreferrer">Open Public Workbench</a>
+      </div>
+    </div>
+
+    <nav class="step-nav" aria-label="Comparison steps">
+      <div class="segmented" role="tablist" aria-label="Three reproducible comparisons">
+        <button id="tab-1" class="seg-btn" type="button" role="tab" aria-selected="true" aria-controls="step-panel" data-step="1">
+          <span class="seg-label">1 · 25 vs 250</span>
+          <span id="pill-1" class="seg-sub">Balanced 8 pools</span>
+        </button>
+        <button id="tab-2" class="seg-btn" type="button" role="tab" aria-selected="false" aria-controls="step-panel" data-step="2">
+          <span class="seg-label">2 · SN64 vs SN114</span>
+          <span id="pill-2" class="seg-sub">Same 250 TAO</span>
+        </button>
+        <button id="tab-3" class="seg-btn" type="button" role="tab" aria-selected="false" aria-controls="step-panel" data-step="3">
+          <span class="seg-label">3 · Frontier 150</span>
+          <span id="pill-3" class="seg-sub">SN80 vs mean</span>
+        </button>
+      </div>
+    </nav>
+
+    <main id="step-panel" class="stage" role="tabpanel" aria-labelledby="tab-1" aria-live="polite" tabindex="-1">
+      <h2 id="stage-q" class="stage-q">Loading local simulation...</h2>
+      <p id="stage-note" class="stage-note">Running bundled Finney snapshot calculations in your browser.</p>
+      <div id="stage-body"></div>
+    </main>
+
+    <div class="secondary-bar" aria-label="Step navigation and tools">
+      <div class="btn-row">
+        <button id="prev-btn" class="btn" type="button">Previous</button>
+        <button id="next-btn" class="btn" type="button">Next</button>
+        <a class="btn-link primary" href="./index.html">Open Full Workbench</a>
+        <a class="btn-link" href="#pitch">Short Pitch</a>
+      </div>
+      <div class="kbd-hint" aria-hidden="true">
+        Keys: <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> · <kbd>&larr;</kbd> <kbd>&rarr;</kbd> · <kbd>R</kbd> rerun · <kbd>W</kbd> calculator
+      </div>
+    </div>
+
+    <div id="detail-section"></div>
+
+    <section id="pitch" class="pitch-section" aria-labelledby="pitch-heading" tabindex="-1">
+      <div class="pitch-head">
+        <h2 id="pitch-heading">Short pitch</h2>
+        <span class="pitch-kicker">TaoBazaar · Finney</span>
+      </div>
+
+      <div class="pitch-grid">
+        <article class="pitch-item">
+          <h3>What the average hides</h3>
+          <p>
+            A dashboard can show a small average price impact even when one pool accounts for most of it.
+            TaoBazaar lets two analysts run the same comparison at the same block and trace the result to individual pools.
+          </p>
+        </article>
+
+        <article class="pitch-item">
+          <h3>Who would try it first?</h3>
+          <p>
+            We would invite Bittensor researchers and dashboard developers through GitHub and community forums. Each team would bring a comparison from a report they need to reproduce.
+          </p>
+        </article>
+
+        <article class="pitch-item">
+          <h3>How would we test it?</h3>
+          <p>
+            In the proposed pilot, each analyst would solve matched tasks with both tools in alternating order. We would measure time to a correct answer, mix-ups between pool and basket figures, and repeat use after a week.
+          </p>
+        </article>
+
+        <article class="pitch-item">
+          <h3>What would teams pay for?</h3>
+          <p>
+            The calculator would stay open source. If teams keep using it, we would test demand for a hosted feed of dated snapshots and an embeddable comparison chart.
+          </p>
+        </article>
+      </div>
+
+      <div class="pitch-scope">
+        <strong>Data and scope</strong> · This local simulation uses public reserves and capacity data from eight Finney subnets at block 9,742,291 on 17 Dec 2026. It models a zero-fee constant-product pool. It does not call inference services or place orders.
+      </div>
+    </section>
+
+    <section class="verify-section" aria-label="Verification and source">
+      <div class="verify-bar">
+        <div class="verify-meta">
+          <strong>Reproduce &amp; verify locally</strong>
+          <div id="frame-state-desc">All figures above come directly from the bundled offline calculator (<code>./index.html</code>).</div>
+        </div>
+        <div class="btn-row">
+          <button id="toggle-frame-btn" class="btn" type="button" aria-expanded="false" aria-controls="frame-shell">Inspect Calculator</button>
+          <a class="btn-link" href="./index.html">Standalone Tool</a>
+          <a class="btn-link" href="https://github.com/wuge-xu/taobazaar-multisubnet-router" target="_blank" rel="noopener noreferrer">Source Code</a>
+        </div>
+      </div>
+
+      <div id="frame-shell" class="frame-shell collapsed">
+        <iframe id="workbench-frame" src="./index.html" title="TaoBazaar Offline Calculator"></iframe>
+      </div>
+
+      <div class="digest-row" aria-label="Snapshot integrity digest">
+        <div>Snapshot SHA-256: <span id="proof-status">Checking...</span></div>
+        <div>Expected: <span id="proof-expected">—</span></div>
+        <div>Computed: <span id="proof-actual">—</span></div>
+      </div>
+    </section>
+
+    <footer>
+      Fixed read-only Finney snapshot captured 17 Dec 2026 (Block #9,742,291). Local constant-product AMM simulation (<code>k = &tau; &times; &alpha;</code>) only — no wallet, no signing, no transactions.
+      Each subnet issues a distinct alpha token. Adding up raw token counts gives no measure of portfolio value.
+      <a href="./index.html">Return to TaoBazaar Workbench</a> · <a href="#pitch">Short Pitch</a>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const VALID_STEPS = [1, 2, 3];
+      const VALID_SECTION_HASHES = ["pitch", "step-panel"];
+      const frame = document.getElementById("workbench-frame");
+      const frameShell = document.getElementById("frame-shell");
+      const toggleFrameBtn = document.getElementById("toggle-frame-btn");
+      const frameStateDesc = document.getElementById("frame-state-desc");
+      const engineBanner = document.getElementById("engine-banner");
+      const engineBannerMsg = document.getElementById("engine-banner-msg");
+      const routeBanner = document.getElementById("route-banner");
+      const routeBannerMsg = document.getElementById("route-banner-msg");
+      const resetRouteBtn = document.getElementById("reset-route-btn");
+      const panelEl = document.getElementById("step-panel");
+      const stageQ = document.getElementById("stage-q");
+      const stageNote = document.getElementById("stage-note");
+      const stageBody = document.getElementById("stage-body");
+      const detailSection = document.getElementById("detail-section");
+      const prevBtn = document.getElementById("prev-btn");
+      const nextBtn = document.getElementById("next-btn");
+      const proofStatus = document.getElementById("proof-status");
+      const proofExpected = document.getElementById("proof-expected");
+      const proofActual = document.getElementById("proof-actual");
+
+      const state = {
+        ready: false,
+        failed: false,
+        activeStep: 1,
+        step1FrameBudget: 250,
+        sharedScaleMaxBps: 40,
+        cache: { 1: null, 2: null, 3: null }
+      };
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      }
+
+      function parseNum(text) {
+        const cleaned = String(text || "").replace(/,/g, "");
+        const match = cleaned.match(/-?\d+(?:\.\d+)?/);
+        return match ? Number(match[0]) : NaN;
+      }
+
+      function parseLocationRoute() {
+        const params = new URLSearchParams(window.location.search);
+        const rawQuery = params.get("step");
+        const rawHash = window.location.hash ? window.location.hash.slice(1) : "";
+        const hashLower = rawHash.toLowerCase();
+
+        if (rawQuery !== null) {
+          const n = Number(rawQuery);
+          if (Number.isInteger(n) && VALID_STEPS.includes(n)) {
+            return { step: n, section: VALID_SECTION_HASHES.includes(hashLower) ? hashLower : null, invalid: null };
+          }
+          return { step: 1, section: null, invalid: "?step=" + rawQuery };
+        }
+
+        if (rawHash) {
+          if (VALID_SECTION_HASHES.includes(hashLower)) {
+            return { step: state.activeStep || 1, section: hashLower, invalid: null };
+          }
+          const m = rawHash.match(/^(?:step-)?([1-3])$/i);
+          if (m) {
+            return { step: Number(m[1]), section: null, invalid: null };
+          }
+          return { step: 1, section: null, invalid: "#" + rawHash };
+        }
+
+        return { step: 1, section: null, invalid: null };
+      }
+
+      function showRouteInvalid(token) {
+        routeBannerMsg.innerHTML =
+          "<strong>Link not found:</strong> <code>" +
+          escapeHtml(token) +
+          "</code> is not a valid step. Showing Step 1, or open the full workbench directly.";
+        routeBanner.classList.add("visible");
+      }
+
+      function clearRouteInvalid() {
+        routeBanner.classList.remove("visible");
+      }
+
+      function setEngineError(reason) {
+        state.failed = true;
+        state.ready = false;
+        engineBannerMsg.innerHTML =
+          "<strong>Offline calculator unavailable:</strong> " +
+          escapeHtml(reason) +
+          " No placeholder numbers are shown. Open the standalone workbench directly.";
+        engineBanner.classList.add("visible");
+        stageQ.textContent = "Offline calculator could not be loaded at this address";
+        stageNote.textContent = "Open the standalone TaoBazaar workbench directly to run the snapshot calculations.";
+        stageBody.innerHTML = "";
+        detailSection.innerHTML = "";
+        proofStatus.textContent = "UNAVAILABLE";
+        proofStatus.className = "status-fail";
+      }
+
+      function getWorkbenchDoc() {
+        let doc;
+        try {
+          doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+        } catch (err) {
+          throw new Error("Could not access ./index.html (" + err.message + ").");
+        }
+        if (!doc) {
+          throw new Error("Empty calculator document.");
+        }
+        const requiredIds = [
+          "strategy-select",
+          "budget-input",
+          "route-btn",
+          "route-tbody",
+          "m-subnets",
+          "m-verticals",
+          "m-alpha",
+          "m-budget",
+          "m-slippage",
+          "verify-status",
+          "expected-digest",
+          "actual-digest"
+        ];
+        for (const id of requiredIds) {
+          if (!doc.getElementById(id)) {
+            throw new Error("Expected calculator element #" + id + " not found.");
+          }
+        }
+        return doc;
+      }
+
+      function driveWorkbench(strategyKey, budgetTao) {
+        const doc = getWorkbenchDoc();
+        const sel = doc.getElementById("strategy-select");
+        const budgetInput = doc.getElementById("budget-input");
+        const routeBtn = doc.getElementById("route-btn");
+
+        sel.value = strategyKey;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+        budgetInput.value = String(budgetTao);
+        budgetInput.dispatchEvent(new Event("input", { bubbles: true }));
+        routeBtn.click();
+
+        const selectedOption = sel.options[sel.selectedIndex];
+        const strategyLabel = selectedOption ? selectedOption.textContent.trim() : strategyKey;
+
+        const rows = Array.from(doc.querySelectorAll("#route-tbody tr")).map(function (tr) {
+          const cells = Array.from(tr.querySelectorAll("td")).map(function (td) {
+            return td.textContent.trim();
+          });
+          const title = cells[0] || "";
+          const idMatch = title.match(/SN(\d+)/i);
+          return {
+            netuid: idMatch ? Number(idMatch[1]) : null,
+            label: title,
+            poolDepthText: cells[2] || "",
+            allocText: cells[4] || "",
+            allocNum: parseNum(cells[4]),
+            shareText: cells[5] || "",
+            shareNum: parseNum(cells[5]),
+            slipText: cells[7] || "",
+            slipNum: parseNum(cells[7]),
+            nodesText: cells[8] || ""
+          };
+        });
+
+        const slippageText = doc.getElementById("m-slippage").textContent.trim();
+        frameStateDesc.textContent =
+          "Calculator state: " + strategyLabel + " at " + budgetTao + " TAO (" + slippageText + " weighted avg).";
+
+        return {
+          strategyKey: strategyKey,
+          strategyLabel: strategyLabel,
+          budgetTao: budgetTao,
+          subnetsText: doc.getElementById("m-subnets").textContent.trim(),
+          verticalsText: doc.getElementById("m-verticals").textContent.trim(),
+          slippageText: slippageText,
+          slippageNum: parseNum(slippageText),
+          rows: rows
+        };
+      }
+
+      function computeSlippageContribution(rows, targetNetuid) {
+        if (!Array.isArray(rows) || rows.length === 0) {
+          return { ok: false, reason: "no_rows" };
+        }
+        const target = rows.find(function (r) { return r.netuid === targetNetuid; });
+        if (!target || !Number.isFinite(target.allocNum) || !Number.isFinite(target.slipNum)) {
+          return { ok: false, reason: "missing_target" };
+        }
+        let totalAlloc = 0;
+        let totalWeighted = 0;
+        for (const r of rows) {
+          if (!Number.isFinite(r.allocNum) || !Number.isFinite(r.slipNum) || r.allocNum < 0 || r.slipNum < 0) {
+            return { ok: false, reason: "invalid_row" };
+          }
+          totalAlloc += r.allocNum;
+          totalWeighted += r.allocNum * r.slipNum;
+        }
+        if (totalAlloc <= 0 || totalWeighted <= 0) {
+          return { ok: false, reason: "zero_denominator" };
+        }
+        const targetWeighted = target.allocNum * target.slipNum;
+        return {
+          ok: true,
+          budgetSharePct: (target.allocNum / totalAlloc) * 100,
+          slippageSharePct: (targetWeighted / totalWeighted) * 100
+        };
+      }
+
+      function syncProofFromWorkbench() {
+        let attempts = 0;
+        function poll() {
+          attempts += 1;
+          try {
+            const doc = getWorkbenchDoc();
+            const statusText = doc.getElementById("verify-status").textContent.trim();
+            const expectedText = doc.getElementById("expected-digest").textContent.trim();
+            const actualText = doc.getElementById("actual-digest").textContent.trim();
+
+            if (actualText === "computing..." && attempts < 40) {
+              setTimeout(poll, 50);
+              return;
+            }
+            proofExpected.textContent = expectedText;
+            proofActual.textContent = actualText;
+            proofStatus.textContent = statusText;
+            proofStatus.className = doc.getElementById("verify-status").className || "";
+          } catch (_) {
+            proofStatus.textContent = "UNAVAILABLE";
+            proofStatus.className = "status-fail";
+          }
+        }
+        poll();
+      }
+
+      function updateSharedScale() {
+        const vals = [];
+        if (state.cache[1]) {
+          vals.push(state.cache[1].run25.slippageNum, state.cache[1].run250.slippageNum);
+        }
+        if (state.cache[2]) {
+          if (state.cache[2].sn64) vals.push(state.cache[2].sn64.slipNum);
+          if (state.cache[2].sn114) vals.push(state.cache[2].sn114.slipNum);
+          vals.push(state.cache[2].run250.slippageNum);
+        }
+        if (state.cache[3]) {
+          if (state.cache[3].sn80) vals.push(state.cache[3].sn80.slipNum);
+          vals.push(state.cache[3].frontier150.slippageNum);
+        }
+        const finite = vals.filter(function (v) { return Number.isFinite(v) && v > 0; });
+        const maxVal = finite.length ? Math.max.apply(null, finite) : 40;
+        state.sharedScaleMaxBps = Math.max(10, Math.ceil(maxVal / 10) * 10);
+      }
+
+      function renderChartHtml(title, items) {
+        const maxBps = state.sharedScaleMaxBps;
+        const midBps = maxBps / 2;
+        const rows = items.map(function (item) {
+          const pct = Number.isFinite(item.value) ? Math.min(100, Math.max(0, (item.value / maxBps) * 100)) : 0;
+          const tone = item.tone ? " " + item.tone : "";
+          return (
+            '<div class="chart-row">' +
+              '<span class="chart-label">' + escapeHtml(item.label) + '</span>' +
+              '<div class="chart-track" role="img" aria-label="' + escapeHtml(item.label + ": " + item.text) + '">' +
+                '<div class="chart-fill' + tone + '" style="width:' + pct.toFixed(1) + '%"></div>' +
+              '</div>' +
+              '<span class="chart-num">' + escapeHtml(item.text) + '</span>' +
+            '</div>'
+          );
+        }).join("");
+
+        return (
+          '<div class="chart-block" data-scale-max-bps="' + maxBps + '">' +
+            '<div class="chart-head">' +
+              '<span>' + escapeHtml(title) + '</span>' +
+              '<span>Shared scale: 0–' + maxBps + ' bps</span>' +
+            '</div>' +
+            '<div class="chart-rows">' + rows + '</div>' +
+            '<div class="chart-axis" aria-hidden="true">' +
+              '<span>0 bps</span>' +
+              '<span>' + midBps + ' bps</span>' +
+              '<span>' + maxBps + ' bps</span>' +
+            '</div>' +
+          '</div>'
+        );
+      }
+
+      function computeStep(stepNum) {
+        if (stepNum === 1) {
+          const run25 = driveWorkbench("balanced_ai_stack", 25);
+          const run250 = driveWorkbench("balanced_ai_stack", 250);
+          if (state.step1FrameBudget === 25) {
+            driveWorkbench("balanced_ai_stack", 25);
+          }
+          state.cache[1] = { run25: run25, run250: run250 };
+          document.getElementById("pill-1").textContent = run25.slippageText + " → " + run250.slippageText;
+          updateSharedScale();
+          return state.cache[1];
+        }
+
+        if (stepNum === 2) {
+          const run250 = driveWorkbench("balanced_ai_stack", 250);
+          const sn64 = run250.rows.find(function (r) { return r.netuid === 64; });
+          const sn114 = run250.rows.find(function (r) { return r.netuid === 114; });
+          state.cache[2] = { run250: run250, sn64: sn64, sn114: sn114 };
+          if (sn64 && sn114) {
+            document.getElementById("pill-2").textContent = sn64.slipText + " vs " + sn114.slipText;
+          }
+          updateSharedScale();
+          return state.cache[2];
+        }
+
+        if (stepNum === 3) {
+          const frontier150 = driveWorkbench("embodied_quant_frontier", 150);
+          const sn80 = frontier150.rows.find(function (r) { return r.netuid === 80; });
+          const contrib = computeSlippageContribution(frontier150.rows, 80);
+          state.cache[3] = { frontier150: frontier150, sn80: sn80, contrib: contrib };
+          if (sn80) {
+            document.getElementById("pill-3").textContent = sn80.slipText + " vs " + frontier150.slippageText;
+          } else {
+            document.getElementById("pill-3").textContent = "SN80 missing";
+          }
+          updateSharedScale();
+          return state.cache[3];
+        }
+        return null;
+      }
+
+      function renderStep1(data) {
+        const r25 = data.run25;
+        const r250 = data.run250;
+        const deltaBps = r250.slippageNum - r25.slippageNum;
+
+        stageQ.textContent = "How does slippage change across all 8 pools from 25 to 250 TAO?";
+        stageNote.textContent = "Balanced preset across all " + r250.subnetsText + " Finney pools (" + r250.verticalsText + ").";
+
+        stageBody.innerHTML =
+          '<div class="pair-grid">' +
+            '<div class="stat-card">' +
+              '<div class="stat-kicker">Balanced · 25 TAO</div>' +
+              '<div class="stat-val" data-metric="step1-slip-25">' + escapeHtml(r25.slippageText) + '</div>' +
+              '<div class="stat-sub">Weighted avg · ' + escapeHtml(r25.subnetsText) + ' pools</div>' +
+            '</div>' +
+            '<div class="stat-card accent">' +
+              '<div class="stat-kicker">Balanced · 250 TAO</div>' +
+              '<div class="stat-val" data-metric="step1-slip-250">' + escapeHtml(r250.slippageText) + '</div>' +
+              '<div class="stat-sub">Weighted avg · ' + escapeHtml(r250.subnetsText) + ' pools</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="delta-strip">' +
+            '<span class="delta-main">+' + deltaBps.toFixed(2) + ' bps higher</span>' +
+            '<span class="delta-detail">at 10x budget across the same 8 pools</span>' +
+          '</div>' +
+          renderChartHtml("Weighted average slippage (bps)", [
+            { label: "25 TAO (8 pools)", value: r25.slippageNum, text: r25.slippageText, tone: "muted" },
+            { label: "250 TAO (8 pools)", value: r250.slippageNum, text: r250.slippageText }
+          ]);
+
+        const map25 = {};
+        r25.rows.forEach(function (row) { map25[row.netuid] = row; });
+
+        const rowsHtml = r250.rows.map(function (row250) {
+          const row25 = map25[row250.netuid];
+          const slip25 = row25 ? row25.slipText : "—";
+          const alloc25 = row25 ? row25.allocText : "—";
+          return (
+            "<tr>" +
+              "<td><strong>" + escapeHtml(row250.label) + "</strong></td>" +
+              "<td class=\"num\">" + escapeHtml(row250.poolDepthText) + "</td>" +
+              "<td class=\"num\">" + escapeHtml(alloc25) + " &rarr; " + escapeHtml(row250.allocText) + "</td>" +
+              "<td class=\"num\">" + escapeHtml(slip25) + "</td>" +
+              "<td class=\"num\"><strong>" + escapeHtml(row250.slipText) + "</strong></td>" +
+            "</tr>"
+          );
+        }).join("");
+
+        detailSection.innerHTML =
+          '<div class="secondary-bar">' +
+            '<h3 class="section-title" style="margin:0;">All 8 pools (25 vs 250 TAO)</h3>' +
+            '<div class="btn-row">' +
+              '<button id="sync-25-btn" class="btn' + (state.step1FrameBudget === 25 ? ' primary' : '') + '" type="button">Load 25 TAO in Calculator</button>' +
+              '<button id="sync-250-btn" class="btn' + (state.step1FrameBudget === 250 ? ' primary' : '') + '" type="button">Load 250 TAO in Calculator</button>' +
+            '</div>' +
+          '</div>' +
+          '<div class="table-wrap">' +
+            '<table>' +
+              '<thead><tr>' +
+                '<th>Subnet</th>' +
+                '<th class="num">Pool Depth</th>' +
+                '<th class="num">Allocated</th>' +
+                '<th class="num">At 25 TAO</th>' +
+                '<th class="num">At 250 TAO</th>' +
+              '</tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+          '<p class="step-footnote">Each subnet issues its own alpha token. Compare price impact in basis points across the pools.</p>';
+
+        document.getElementById("sync-25-btn").addEventListener("click", function () {
+          state.step1FrameBudget = 25;
+          driveWorkbench("balanced_ai_stack", 25);
+          renderStep1(state.cache[1]);
+        });
+        document.getElementById("sync-250-btn").addEventListener("click", function () {
+          state.step1FrameBudget = 250;
+          driveWorkbench("balanced_ai_stack", 250);
+          renderStep1(state.cache[1]);
+        });
+      }
+
+      function renderStep2(data) {
+        const run = data.run250;
+        const sn64 = data.sn64;
+        const sn114 = data.sn114;
+
+        stageQ.textContent = "At the same 250 TAO budget, how far apart are SN64 and SN114?";
+        stageNote.textContent = "Same Balanced preset and 250 TAO budget (8-pool weighted avg: " + run.slippageText + ").";
+
+        if (!sn64 || !sn114) {
+          stageBody.innerHTML = '<p class="step-footnote">SN64 or SN114 row was not found in the calculator output.</p>';
+          detailSection.innerHTML = "";
+          return;
+        }
+
+        const slipDiff = sn114.slipNum - sn64.slipNum;
+
+        stageBody.innerHTML =
+          '<div class="pair-grid">' +
+            '<div class="stat-card accent">' +
+              '<div class="stat-kicker">SN64 · Chutes</div>' +
+              '<div class="stat-val" data-metric="step2-sn64-slip">' + escapeHtml(sn64.slipText) + '</div>' +
+              '<div class="stat-sub">' + escapeHtml(sn64.allocText) + ' (' + escapeHtml(sn64.shareText) + ')</div>' +
+            '</div>' +
+            '<div class="stat-card warn">' +
+              '<div class="stat-kicker">SN114 · bitts.io</div>' +
+              '<div class="stat-val" data-metric="step2-sn114-slip">' + escapeHtml(sn114.slipText) + '</div>' +
+              '<div class="stat-sub">' + escapeHtml(sn114.allocText) + ' (' + escapeHtml(sn114.shareText) + ')</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="delta-strip warn">' +
+            '<span class="delta-main">+' + slipDiff.toFixed(2) + ' bps higher on SN114</span>' +
+            '<span class="delta-detail">with ' + escapeHtml(sn114.allocText) + ' allocated vs ' + escapeHtml(sn64.allocText) + ' on SN64</span>' +
+          '</div>' +
+          renderChartHtml("Pool slippage vs 8-pool average at 250 TAO (bps)", [
+            { label: "SN64 · Chutes", value: sn64.slipNum, text: sn64.slipText },
+            { label: "8-pool average", value: run.slippageNum, text: run.slippageText, tone: "muted" },
+            { label: "SN114 · bitts.io", value: sn114.slipNum, text: sn114.slipText, tone: "amber" }
+          ]);
+
+        const rowsHtml = run.rows.map(function (r) {
+          const cls = r.netuid === 64 ? "row-focus" : (r.netuid === 114 ? "row-warn" : "");
+          return (
+            '<tr class="' + cls + '">' +
+              '<td><strong>' + escapeHtml(r.label) + '</strong></td>' +
+              '<td class="num">' + escapeHtml(r.poolDepthText) + '</td>' +
+              '<td class="num">' + escapeHtml(r.allocText) + '</td>' +
+              '<td class="num">' + escapeHtml(r.shareText) + '</td>' +
+              '<td class="num"><strong>' + escapeHtml(r.slipText) + '</strong></td>' +
+            '</tr>'
+          );
+        }).join("");
+
+        detailSection.innerHTML =
+          '<h3 class="section-title">Balanced 250 TAO breakdown (SN64 &amp; SN114 highlighted)</h3>' +
+          '<div class="table-wrap">' +
+            '<table>' +
+              '<thead><tr>' +
+                '<th>Subnet</th>' +
+                '<th class="num">Pool Depth</th>' +
+                '<th class="num">Allocated</th>' +
+                '<th class="num">Share</th>' +
+                '<th class="num">Slippage</th>' +
+              '</tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+          '<p class="step-footnote">SN114 holds ' + escapeHtml(sn114.poolDepthText) + ' in reserve compared with ' + escapeHtml(sn64.poolDepthText) + ' on SN64.</p>';
+      }
+
+      function renderStep3(data) {
+        const run = data.frontier150;
+        const sn80 = data.sn80;
+        const contrib = data.contrib;
+
+        stageQ.textContent = "How much of Frontier's weighted slippage comes from SN80?";
+        stageNote.textContent = "Frontier preset at 150 TAO across " + run.subnetsText + " active pools.";
+
+        if (!sn80) {
+          stageBody.innerHTML =
+            '<div class="delta-strip warn" data-metric="step3-contrib-fallback">' +
+              '<span class="delta-main">SN80 row unavailable</span>' +
+              '<span class="delta-detail">The calculator needs a row for SN80 to estimate its share.</span>' +
+            '</div>';
+          detailSection.innerHTML = "";
+          return;
+        }
+
+        let deltaHtml = "";
+        if (contrib && contrib.ok) {
+          const slipShareRounded = Math.round(contrib.slippageSharePct);
+          const budgetShareRounded = Math.round(contrib.budgetSharePct);
+          deltaHtml =
+            '<div class="delta-strip warn" data-metric="step3-contrib-summary">' +
+              '<span class="delta-main" data-metric="step3-contrib-pct">~' + slipShareRounded + '% of weighted slippage</span>' +
+              '<span class="delta-detail">from ~' + budgetShareRounded + '% of budget (est., rounded from table values)</span>' +
+            '</div>';
+        } else {
+          deltaHtml =
+            '<div class="delta-strip warn" data-metric="step3-contrib-fallback">' +
+              '<span class="delta-main">Contribution share unavailable</span>' +
+              '<span class="delta-detail">Total weighted slippage is zero or incomplete in the current output.</span>' +
+            '</div>';
+        }
+
+        stageBody.innerHTML =
+          '<div class="pair-grid">' +
+            '<div class="stat-card warn">' +
+              '<div class="stat-kicker">SN80 · OpenRoboto</div>' +
+              '<div class="stat-val" data-metric="step3-sn80-slip">' + escapeHtml(sn80.slipText) + '</div>' +
+              '<div class="stat-sub">' + escapeHtml(sn80.allocText) + ' (' + escapeHtml(sn80.shareText) + ')</div>' +
+            '</div>' +
+            '<div class="stat-card accent">' +
+              '<div class="stat-kicker">Frontier Mean</div>' +
+              '<div class="stat-val" data-metric="step3-frontier-mean">' + escapeHtml(run.slippageText) + '</div>' +
+              '<div class="stat-sub">' + escapeHtml(run.subnetsText) + ' pools · 150 TAO</div>' +
+            '</div>' +
+          '</div>' +
+          deltaHtml +
+          renderChartHtml("Frontier 150 TAO: SN80 vs basket average (bps)", [
+            { label: "Frontier average", value: run.slippageNum, text: run.slippageText },
+            { label: "SN80 · OpenRoboto", value: sn80.slipNum, text: sn80.slipText, tone: "amber" }
+          ]);
+
+        const rowsHtml = run.rows.map(function (r) {
+          const cls = r.netuid === 80 ? "row-warn" : "";
+          return (
+            '<tr class="' + cls + '">' +
+              '<td><strong>' + escapeHtml(r.label) + '</strong></td>' +
+              '<td class="num">' + escapeHtml(r.poolDepthText) + '</td>' +
+              '<td class="num">' + escapeHtml(r.allocText) + '</td>' +
+              '<td class="num">' + escapeHtml(r.shareText) + '</td>' +
+              '<td class="num"><strong>' + escapeHtml(r.slipText) + '</strong></td>' +
+            '</tr>'
+          );
+        }).join("");
+
+        detailSection.innerHTML =
+          '<h3 class="section-title">Frontier 150 TAO breakdown (SN80 highlighted)</h3>' +
+          '<div class="table-wrap">' +
+            '<table>' +
+              '<thead><tr>' +
+                '<th>Subnet</th>' +
+                '<th class="num">Pool Depth</th>' +
+                '<th class="num">Allocated</th>' +
+                '<th class="num">Share</th>' +
+                '<th class="num">Slippage</th>' +
+              '</tr></thead>' +
+              '<tbody>' + rowsHtml + '</tbody>' +
+            '</table>' +
+          '</div>' +
+          '<p class="step-footnote">Multiply each allocation by its slippage in basis points. Divide the SN80 result by the total across these rows. The rounded percentage describes the current basket. Removing SN80 would require a new allocation.</p>';
+      }
+
+      function updateTabsUi(stepNum) {
+        VALID_STEPS.forEach(function (n) {
+          const tab = document.getElementById("tab-" + n);
+          const selected = n === stepNum;
+          tab.setAttribute("aria-selected", selected ? "true" : "false");
+          tab.setAttribute("tabindex", selected ? "0" : "-1");
+        });
+        panelEl.setAttribute("aria-labelledby", "tab-" + stepNum);
+        prevBtn.disabled = stepNum <= 1;
+        nextBtn.disabled = stepNum >= 3;
+      }
+
+      function activateStep(stepNum, options) {
+        const opts = options || {};
+        state.activeStep = stepNum;
+        updateTabsUi(stepNum);
+
+        if (opts.updateUrl !== false) {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete("step");
+            url.hash = "step-" + stepNum;
+            window.history.replaceState(null, "", url.toString());
+          } catch (_) {}
+        }
+
+        if (!state.ready) return;
+
+        try {
+          const data = computeStep(stepNum);
+          if (stepNum === 1) renderStep1(data);
+          else if (stepNum === 2) renderStep2(data);
+          else if (stepNum === 3) renderStep3(data);
+        } catch (err) {
+          setEngineError(err.message);
+        }
+      }
+
+      function toggleWorkbenchFrame() {
+        const collapsed = frameShell.classList.toggle("collapsed");
+        toggleFrameBtn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+        toggleFrameBtn.textContent = collapsed ? "Inspect Calculator" : "Hide Calculator";
+      }
+
+      VALID_STEPS.forEach(function (n) {
+        document.getElementById("tab-" + n).addEventListener("click", function () {
+          clearRouteInvalid();
+          activateStep(n);
+        });
+      });
+
+      prevBtn.addEventListener("click", function () {
+        if (state.activeStep > 1) {
+          clearRouteInvalid();
+          activateStep(state.activeStep - 1);
+        }
+      });
+
+      nextBtn.addEventListener("click", function () {
+        if (state.activeStep < 3) {
+          clearRouteInvalid();
+          activateStep(state.activeStep + 1);
+        }
+      });
+
+      toggleFrameBtn.addEventListener("click", toggleWorkbenchFrame);
+
+      resetRouteBtn.addEventListener("click", function () {
+        clearRouteInvalid();
+        activateStep(1, { updateUrl: true });
+      });
+
+      document.addEventListener("keydown", function (ev) {
+        const tag = ev.target && ev.target.tagName ? ev.target.tagName.toLowerCase() : "";
+        if (tag === "input" || tag === "select" || tag === "textarea") return;
+        if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
+
+        if (ev.key === "1" || ev.key === "2" || ev.key === "3") {
+          clearRouteInvalid();
+          activateStep(Number(ev.key));
+          document.getElementById("tab-" + ev.key).focus();
+        } else if (ev.key === "ArrowRight") {
+          const next = Math.min(3, state.activeStep + 1);
+          if (next !== state.activeStep) {
+            clearRouteInvalid();
+            activateStep(next);
+            document.getElementById("tab-" + next).focus();
+          }
+        } else if (ev.key === "ArrowLeft") {
+          const prev = Math.max(1, state.activeStep - 1);
+          if (prev !== state.activeStep) {
+            clearRouteInvalid();
+            activateStep(prev);
+            document.getElementById("tab-" + prev).focus();
+          }
+        } else if (ev.key === "r" || ev.key === "R") {
+          activateStep(state.activeStep, { updateUrl: false });
+        } else if (ev.key === "w" || ev.key === "W") {
+          toggleWorkbenchFrame();
+        }
+      });
+
+      window.addEventListener("hashchange", function () {
+        const parsed = parseLocationRoute();
+        if (parsed.invalid) {
+          showRouteInvalid(parsed.invalid);
+          activateStep(parsed.step, { updateUrl: false });
+          return;
+        }
+        clearRouteInvalid();
+        if (parsed.section) {
+          const el = document.getElementById(parsed.section);
+          if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+        activateStep(parsed.step, { updateUrl: false });
+      });
+
+      const initialRoute = parseLocationRoute();
+      state.activeStep = initialRoute.step;
+      updateTabsUi(state.activeStep);
+      if (initialRoute.invalid) showRouteInvalid(initialRoute.invalid);
+
+      const loadTimeout = setTimeout(function () {
+        if (!state.ready && !state.failed) {
+          setEngineError("Timed out waiting for ./index.html.");
+        }
+      }, 6000);
+
+      frame.addEventListener("load", function () {
+        clearTimeout(loadTimeout);
+        try {
+          getWorkbenchDoc();
+          state.ready = true;
+          syncProofFromWorkbench();
+          computeStep(1);
+          computeStep(2);
+          computeStep(3);
+          const preserveUrl = Boolean(initialRoute.invalid || initialRoute.section);
+          activateStep(state.activeStep, { updateUrl: !preserveUrl });
+          if (initialRoute.section) {
+            const targetEl = document.getElementById(initialRoute.section);
+            if (targetEl) targetEl.scrollIntoView({ behavior: "auto", block: "start" });
+          }
+        } catch (err) {
+          setEngineError(err.message);
+        }
+      });
+
+      frame.addEventListener("error", function () {
+        clearTimeout(loadTimeout);
+        setEngineError("Failed to load ./index.html.");
+      });
+    })();
+  </script>
+</body>
+</html>
