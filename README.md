@@ -1,58 +1,47 @@
-# TaoBazaar — Multi-Subnet AI Commodity & dTAO Liquidity Router
+# TaoBazaar
 
-> **Event**: 2026 Bittensor Global Hackathon (`$17,000 USD` on-chain USDC)  
-> **Target Track**: **Track 3 — Build with Bittensor Subnets** (`$3,000 USD`: 1st `$1,500`, 2nd `$1,000`, 5× Community `$100`)  
-> **Capital Cost**: `$0.00` (Track 3 does not require Testnet NetUID deployment or spending TAO)  
-> **Multi-Subnet Bonus Target**: **8 Distinct Live Finney Subnets** (`>= 5` qualifies for full `+10` bonus points)
+**Why does a pool with 13% of the budget contribute almost 58% of the simulated slippage?**
 
----
+[Replay this comparison](https://wuge-xu.github.io/taobazaar-multisubnet-router/walkthrough.html#step-3) · [Try a different budget](https://wuge-xu.github.io/taobazaar-multisubnet-router/) · [Read the pilot plan](https://wuge-xu.github.io/taobazaar-multisubnet-router/walkthrough.html#pitch)
 
-## 1. What Problem Does TaoBazaar Solve?
+TaoBazaar helps dashboard developers and subnet researchers explain a basket average. It pairs a browser workbench with a Python command that returns the contribution of every pool as JSON. Both use the same historical Finney reserve data.
 
-Bittensor now hosts **140+ specialized dTAO subnets** producing distinct digital commodities (serverless GPU inference, confidential compute, real-time web/social scraping, financial quant signals, computer vision, embodied robotics, and autonomous agents). However, end-users and AI application builders face two concrete barriers:
-1. **Fragmented Commodity Discovery & AMM Slippage**: Routing `TAO` or AI workload budgets blindly into a single thin alpha pool causes high constant-product slippage (`k = tao_in * alpha_in`), while leaving downstream workflows exposed to single-subnet capacity bottlenecks.
-2. **Opaque Multi-Subnet Liquidity & Node Capacity**: End-users lack an interactive, zero-dependency tool to compare live Finney pool depth, 24h TAO turnover, emission strength, and active miner/neuron capacity across multiple AI verticals simultaneously.
+## Follow one number
 
-**TaoBazaar** solves both in a zero-dependency (`Python >= 3.10` stdlib only + self-contained static HTML5 WebCrypto UI) end-user product.
+Open the Frontier preset with a simulated 150 TAO. SN80 receives 19.5 TAO and its modeled slippage is 36.31 basis points. Multiply by 19.5 / 150 to get **4.7203 basis points** of the basket's **8.1884**. The ratio is about **58%**. This measures one pool's contribution within the current allocation. Removing that pool would require a fresh allocation.
 
----
+| Question | Run | What to check |
+| --- | --- | --- |
+| What changes with the budget? | [Balanced, 25 then 250 TAO](https://wuge-xu.github.io/taobazaar-multisubnet-router/walkthrough.html#step-1) | The weighted average moves from 0.63 to 6.25 bps. |
+| How much do pools differ? | [Balanced, 250 TAO](https://wuge-xu.github.io/taobazaar-multisubnet-router/walkthrough.html#step-2) | SN64 shows 4.33 bps. SN114 shows 14.86 bps. |
+| Which pool drives the result? | [Frontier, 150 TAO](https://wuge-xu.github.io/taobazaar-multisubnet-router/walkthrough.html#step-3) | SN80 contributes about 58% of weighted slippage. |
 
-## 2. Integrated Bittensor Subnets (8 Distinct Live Finney Subnets)
+## Reproduce it locally
 
-| NetUID | Subnet Name | Symbol | AI Commodity Vertical | Meaningful Product Role in TaoBazaar |
-|---:|---|---|---|---|
-| **SN 64** | **Chutes** | `ش` | Compute | Serverless GPU & LLM inference execution liquidity anchor |
-| **SN 4** | **Targon** | `δ` | Compute | Confidential compute marketplace redundancy & spillover pool |
-| **SN 13** | **Data Universe** | `ν` | Data | Real-time social & web data grounding reserve |
-| **SN 1** | **Apex** | `α` | Reasoning | General intelligence & multi-step prompt routing |
-| **SN 114** | **bitts.io** | `Є` | Agents | Autonomous multi-agent orchestration layer |
-| **SN 8** | **Vanta** | `θ` | Quant | Decentralized financial & prop-firm market signals |
-| **SN 44** | **Score** | `ף` | Vision | Computer vision & sports video intelligence |
-| **SN 80** | **OpenRoboto** | `ى` | Robotics | Embodied robotics & spatial control models |
+Use Python 3.10 or newer. Run the commands from the repository root in an environment of your choice. The package has no third-party runtime dependencies. The first install requires standard Python build tooling. All examples below use the checked-in [snapshot](docs/live_multisubnet_snapshot.json).
 
----
-
-## 3. Explicit Component Disclosure (Live Read-Only vs Simulation)
-
-- **`LIVE_FINNEY_READONLY_SNAPSHOT`**: Uses a strict read-only Subtensor JSON-RPC allowlist (`chain_getHeader`, `chain_getBlockHash`, `system_health`, `state_call` — mutating methods like `author_submitExtrinsic` are blocked) to fetch live `DynamicInfo` (`tao_in`, `alpha_in`, `alpha_out`, `emission`, `subnet_volume_tao`, `moving_price`) and `NeuronInfoLite` aggregate capacity across all 8 subnets at `$0.00` cost.
-- **`OFFLINE_CONSTANT_PRODUCT_AMM_SIMULATION`**: Computes exact constant-product swap quotes (`k = tao_in * alpha_in`, zero-fee baseline) and deficit-driven, slippage-penalized multi-subnet allocations across 4 user strategies (`balanced_ai_stack`, `agent_pipeline`, `low_slippage_yield`, `embodied_quant_frontier`) without signing or broadcasting any on-chain transaction.
-
----
-
-## 4. Quick Start & Verification
-
-```bash
-# 1. Run offline unit tests (SCALE codec, AMM invariants, routing, tamper detection, CLI)
-python -m pytest tests -v
-
-# 2. Capture a fresh live Finney 8-subnet snapshot ($0.00 read-only) & render docs/index.html
-python -m taobazaar capture --out docs/live_multisubnet_snapshot.json --html docs/index.html --budget 25
-
-# 3. Verify canonical SHA-256 snapshot integrity offline
+```sh
+python -m pip install -e .
 python -m taobazaar verify --snapshot docs/live_multisubnet_snapshot.json
-
-# 4. Run multi-subnet AMM route optimization for a custom budget & strategy
-python -m taobazaar route --snapshot docs/live_multisubnet_snapshot.json --budget 100 --strategy agent_pipeline
+python -m taobazaar.attribution --budget 150 --strategy embodied_quant_frontier
+python -m taobazaar route --budget 250 --strategy balanced_ai_stack
+python -m taobazaar render --html workbench.html
 ```
 
-Open `docs/index.html` in any browser to test live strategy switching, budget AMM slippage simulation, and client-side `window.crypto.subtle.digest('SHA-256', ...)` verification.
+For pipelines, add `--compact` to the attribution command. Output includes the snapshot digest and time, simulated budget, per-pool allocation, slippage, weighted contribution, and share of total slippage. When total slippage is zero the share is undefined and the JSON field is null. Unicode symbols survive redirection through Windows pipes.
+
+To run the tests, install pytest in your environment and run `python -m pytest -q`. To refresh the inputs separately, run `python -m taobazaar capture --out fresh.json --html fresh.html`. That command needs a reachable Finney endpoint. A fresh capture can change the results.
+
+## Scope and method
+
+The [reader](src/taobazaar/finney_client.py) queries public Subtensor data for pool reserves and aggregate neuron counts. The included capture started with reported block 9,742,291 on 17 December 2026 UTC. It contains SN1, SN4, SN8, SN13, SN44, SN64, SN80 and SN114. The original reader took sequential samples. Its recorded head describes the capture window. The digest lets you compare your file with the bundled reference.
+
+The [router](src/taobazaar/amm_router.py) uses preset weights and 100 allocation steps. For a pool with TAO reserve R, the zero-fee constant-product model gives slippage of 10,000 × input / R basis points. The [attribution module](src/taobazaar/attribution.py) uses the reported two-decimal slippage of each pool and weights it by its actual share of the simulated budget. The browser shows the largest contribution and a breakdown of each pool. Different subnets issue different alpha tokens. Compare their per-pool quantities separately.
+
+All allocations are simulations. The code reads chain state and does not execute orders, request wallet permissions, call inference services or estimate investment returns. The model excludes fees, latency and subsequent market changes.
+
+## Project history
+
+For the [2026 Bittensor Global Hackathon](https://www.hackquest.io/hackathons/2026-Bittensor-Global-Hackathon), this project started with the [December 17 release](https://github.com/wuge-xu/taobazaar-multisubnet-router/commit/a5f15f892dd18a14e9fe3ea1a714374d5d79e496). The subsequent work includes the guided comparison, per-pool attribution, a small-screen layout, and tests of the calculation and Windows output. See the [submission brief](SUBMISSION_DRAFT.md) for the proposed track and pilot.
+
+[MIT license](LICENSE)

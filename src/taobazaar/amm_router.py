@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from math import isfinite
 from typing import Any
 
-# 8 distinct Finney subnets spanning 5 AI commodity verticals (hits >= 5 subnet bonus)
+# Descriptive categories for the eight sampled pools. No service calls are made.
 COMMODITY_CATALOG: dict[int, dict[str, str]] = {
     64: {
         "vertical": "Compute",
@@ -124,6 +125,8 @@ class AmmQuote:
 
 def quote_tao_to_alpha(tao_in: float, alpha_in: float, delta_tao: float) -> AmmQuote:
     """Compute exact constant-product AMM quote (`k = tao_in * alpha_in`, zero protocol fee model)."""
+    if not all(isfinite(v) for v in (tao_in, alpha_in, delta_tao)):
+        raise ValueError("Reserves and input must be finite")
     if delta_tao < 0:
         raise ValueError("delta_tao must be non-negative")
     if tao_in <= 0 or alpha_in <= 0:
@@ -141,13 +144,12 @@ def quote_tao_to_alpha(tao_in: float, alpha_in: float, delta_tao: float) -> AmmQ
             post_trade_price_tao=round(spot, 9),
         )
 
-    k = tao_in * alpha_in
+    # Avoid subtracting two nearly equal reserves for a small simulated input.
     new_tao = tao_in + delta_tao
-    new_alpha = k / new_tao
-    alpha_out = alpha_in - new_alpha
-    eff_price = delta_tao / alpha_out if alpha_out > 0 else spot
-    slippage_bps = ((eff_price - spot) / spot) * 10_000.0 if spot > 0 else 0.0
-    post_spot = new_tao / new_alpha
+    alpha_out = alpha_in * (delta_tao / new_tao)
+    eff_price = new_tao / alpha_in
+    slippage_bps = (delta_tao / tao_in) * 10_000.0
+    post_spot = eff_price * (new_tao / tao_in)
     return AmmQuote(
         netuid=0,
         tao_spent=round(delta_tao, 6),
@@ -191,8 +193,10 @@ def route_budget(
     strategy_key: str = "balanced_ai_stack",
 ) -> dict[str, Any]:
     """Allocate `budget_tao` across active Bittensor subnets using strategy weights & AMM slippage feedback."""
-    if budget_tao <= 0:
-        raise ValueError("budget_tao must be positive")
+    if not isfinite(budget_tao * 1_000_000) or budget_tao < 0.000001:
+        raise ValueError("budget_tao must be finite and at least one micro-TAO")
+    budget_units = round(budget_tao * 1_000_000)
+    budget_tao = budget_units / 1_000_000
     if strategy_key not in STRATEGIES:
         raise ValueError(f"Unknown strategy '{strategy_key}'. Choose from {sorted(STRATEGIES)}")
 
@@ -209,7 +213,7 @@ def route_budget(
     # Iterative slippage-aware & deficit-driven allocation over 100 budget tranches
     steps = 100
     tranche = budget_tao / steps
-    alloc_map: dict[int, float] = {s["netuid"]: 0.0 for s, _ in scored}
+    counts = {s["netuid"]: 0 for s, _ in scored}
     total_raw = sum(sc for _, sc in scored)
     target_share: dict[int, float] = {s["netuid"]: sc / total_raw for s, sc in scored}
     by_id: dict[int, dict[str, Any]] = {s["netuid"]: s for s, _ in scored}
@@ -219,8 +223,8 @@ def route_budget(
         best_nid = -1
         best_marginal = -1.0
         for nid, s in by_id.items():
-            cur_alloc = alloc_map[nid]
-            cur_share = cur_alloc / budget_tao
+            cur_alloc = counts[nid] * tranche
+            cur_share = counts[nid] / steps
             q_next = quote_tao_to_alpha(s["tao_in"], s["alpha_in"], cur_alloc + tranche)
             deficit = max(target_share[nid] - cur_share, 0.0) + (target_share[nid] * 0.01)
             slip_penalty = 1.0 + (q_next.slippage_bps / 50.0) * aversion
@@ -228,22 +232,22 @@ def route_budget(
             if marginal > best_marginal:
                 best_marginal = marginal
                 best_nid = nid
-        alloc_map[best_nid] += tranche
+        counts[best_nid] += 1
 
-    # Normalize exact floating point sum to match budget_tao cleanly
+    # Split whole micro-TAO by largest remainder. Resolve ties by NetUID.
+    units = {nid: budget_units * count // steps for nid, count in counts.items()}
+    remaining = budget_units - sum(units.values())
+    ranked = sorted(counts, key=lambda nid: (-(budget_units * counts[nid] % steps), nid))
+    for nid in ranked[:remaining]:
+        units[nid] += 1
     routes: list[dict[str, Any]] = []
     total_alpha = 0.0
     weighted_slippage_num = 0.0
-    assigned = 0.0
-    active_ids = [nid for nid, amt in alloc_map.items() if amt > 1e-9]
-
-    for idx, nid in enumerate(sorted(active_ids)):
+    for nid in sorted(units):
+        if not units[nid]:
+            continue
         s = by_id[nid]
-        if idx == len(active_ids) - 1:
-            amt = round(budget_tao - assigned, 6)
-        else:
-            amt = round(alloc_map[nid], 6)
-            assigned = round(assigned + amt, 6)
+        amt = units[nid] / 1_000_000
         q = quote_tao_to_alpha(s["tao_in"], s["alpha_in"], amt)
         meta = COMMODITY_CATALOG.get(nid, {"vertical": "General", "role": s.get("subnet_name", "")})
         total_alpha += q.alpha_received

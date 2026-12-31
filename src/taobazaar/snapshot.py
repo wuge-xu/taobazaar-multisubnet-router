@@ -57,7 +57,7 @@ def verify_snapshot(snapshot: dict[str, Any]) -> tuple[bool, str]:
         return False, f"SHA-256 mismatch: expected {expected}, got {actual}"
     subnets = snapshot.get("subnets", [])
     if len(subnets) < 5:
-        return False, f"Expected >= 5 integrated subnets for Track 3 bonus, found {len(subnets)}"
+        return False, f"Expected at least 5 sampled pools for this comparison, found {len(subnets)}"
     return True, f"VERIFIED ({len(subnets)} subnets, sha256={actual})"
 
 

@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='36' fill='%2338bdf8' font-family='monospace'%3E%CF%84%3C/text%3E%3C/svg%3E" />
-  <title>TaoBazaar — Multi-Subnet AI Commodity &amp; dTAO Liquidity Router</title>
+  <title>TaoBazaar | Finney pool diagnostics</title>
   <style>
     :root {
       --bg: #070b14;
@@ -77,7 +77,22 @@
     th { background: #0c1426; color: var(--muted); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
     td.num, th.num { text-align: right; font-family: var(--mono); }
     .bar-bg { width: 90px; height: 7px; background: #1e293b; border-radius: 99px; overflow: hidden; display: inline-block; vertical-align: middle; margin-right: 6px; }
-    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .bar-fill { display:block; height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .pool-grid { overflow-x:auto; margin-bottom:22px; border-radius:12px; }
+    .pool-grid table { margin-bottom:0; }
+    .controls > div, header > div { min-width:0; }
+    header, .proof-box { overflow-wrap:anywhere; }
+    #m-alpha { color:var(--accent-2); }
+    @media (max-width:540px) {
+      .wrap { padding:16px 12px 26px; }
+      .grid-4 { grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+      .card { padding:12px; }
+      .metric { font-size:1.08rem; }
+      h1 { font-size:1.32rem; }
+      .badge { font-size:.72rem; }
+      .controls { padding:12px; }
+      .controls button { width:100%; }
+    }
     .proof-box {
       background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px 18px;
       font-family: var(--mono); font-size: 0.82rem;
@@ -91,21 +106,20 @@
   <div class="wrap">
     <header>
       <div>
-        <h1>TaoBazaar — Multi-Subnet AI Commodity &amp; dTAO Router</h1>
+        <h1>TaoBazaar · Finney pool diagnostics</h1>
         <p class="subtitle">
-          End-user multi-subnet portfolio optimizer &amp; constant-product AMM router powered by
-          <strong>8 live Bittensor Finney subnets</strong> across Compute, Data, Reasoning, Agents, Quant, Vision, and Robotics.
+          Which pool contributes the most slippage? Change the simulated budget or preset to compare
+          <strong>8 historical Finney pools</strong>. Each pool has its own alpha token.
         </p>
         <div class="badges">
-          <span class="badge green">LIVE_FINNEY_READONLY_SNAPSHOT (#9742291)</span>
-          <span class="badge">OFFLINE_CONSTANT_PRODUCT_AMM_SIMULATION</span>
-          <span class="badge amber">$0.00 Gas / Zero-TAO Read-Only</span>
+          <span class="badge green">Snapshot #9742291</span>
+          <span class="badge">Offline simulation</span>
+          <span class="badge amber">Zero-fee model</span>
         </div>
       </div>
       <div style="text-align:right; font-family:var(--mono); font-size:0.8rem; color:var(--muted);">
         <div>Captured: 2026-12-17T12:52:44Z</div>
         <div>RPC: https://entrypoint-finney.opentensor.ai:443</div>
-        <div>Integrated Subnets: <strong>8</strong></div>
       </div>
     </header>
 
@@ -116,9 +130,9 @@
         <div class="sub" id="m-verticals">7 AI commodity verticals</div>
       </div>
       <div class="card">
-        <h3>Total Alpha Basket</h3>
+        <h3>Top slippage contributor</h3>
         <div class="metric" id="m-alpha">-</div>
-        <div class="sub" id="m-budget">For 25.00 TAO budget</div>
+        <div class="sub" id="m-budget"></div>
       </div>
       <div class="card">
         <h3>Weighted Avg Slippage</h3>
@@ -126,7 +140,7 @@
         <div class="sub">Constant-product k = τ × α</div>
       </div>
       <div class="card">
-        <h3>Finney Head Block</h3>
+        <h3>Snapshot block</h3>
         <div class="metric">#9742291</div>
         <div class="sub">SHA-256 Receipt Sealed</div>
       </div>
@@ -134,18 +148,19 @@
 
     <section class="controls">
       <div>
-        <label for="strategy-select">AI Commodity / dTAO Strategy Profile</label>
+        <label for="strategy-select">Allocation preset</label>
         <select id="strategy-select"></select>
       </div>
       <div>
         <label for="budget-input">Allocation Budget (TAO)</label>
-        <input id="budget-input" type="number" min="0.1" max="50000" step="0.5" value="25" />
+        <input id="budget-input" type="number" min="0.1" max="50000" step="0.01" required value="25" />
       </div>
       <div>
-        <button id="route-btn" type="button">Optimize Route</button>
+        <button id="route-btn" type="button">Run simulation</button>
       </div>
     </section>
 
+    <div class="pool-grid" tabindex="0" role="region" aria-label="Pool comparison">
     <table>
       <thead>
         <tr>
@@ -158,10 +173,12 @@
           <th class="num">Alpha Out</th>
           <th class="num">Slippage</th>
           <th class="num">Active Nodes</th>
+          <th class="num">Contribution (bps)</th>
         </tr>
       </thead>
       <tbody id="route-tbody"></tbody>
     </table>
+    </div>
 
     <section class="proof-box">
       <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:8px;">
@@ -173,7 +190,7 @@
     </section>
 
     <footer>
-      TaoBazaar (2026 Bittensor Global Hackathon — Track 3: Build with Bittensor Subnets) · MIT License · On-chain Finney data is read-only &amp; AMM swaps are explicitly labelled simulations.
+      TaoBazaar · 2026 Bittensor Global Hackathon · MIT License · This analysis uses historical reserves and simulated allocations. No trades are executed.
     </footer>
   </div>
 
@@ -195,12 +212,10 @@
     function quoteSwap(taoIn, alphaIn, deltaTao) {
       const spot = taoIn / alphaIn;
       if (deltaTao <= 0) return { alphaOut: 0, spot, eff: spot, slippageBps: 0 };
-      const k = taoIn * alphaIn;
       const newTao = taoIn + deltaTao;
-      const newAlpha = k / newTao;
-      const alphaOut = alphaIn - newAlpha;
-      const eff = deltaTao / alphaOut;
-      const slippageBps = Math.max(0, ((eff - spot) / spot) * 10000);
+      const alphaOut = alphaIn * (deltaTao / newTao);
+      const eff = newTao / alphaIn;
+      const slippageBps = Number((deltaTao / taoIn * 10000).toFixed(2));
       return { alphaOut, spot, eff, slippageBps };
     }
 
@@ -222,7 +237,9 @@
 
     function runOptimize() {
       const stratKey = document.getElementById("strategy-select").value;
-      const budget = Math.max(0.1, Number(document.getElementById("budget-input").value || 25));
+      const input = document.getElementById("budget-input");
+      if (!input.reportValidity()) return;
+      const budget = input.valueAsNumber;
       const st = STRATEGIES[stratKey];
       const eligible = SNAPSHOT.subnets
         .map(s => ({ s, sc: scoreSubnet(s, stratKey) }))
@@ -262,13 +279,14 @@
         })
         .sort((a, b) => b.amt - a.amt);
 
-      let totalAlpha = 0;
+      let top = null;
       let slipWeighted = 0;
       const verts = new Set();
       const tbody = document.getElementById("route-tbody");
       tbody.innerHTML = "";
       for (const r of rows) {
-        totalAlpha += r.q.alphaOut;
+        const contribution = r.q.slippageBps * r.amt / budget;
+        if (!top || contribution > top.contribution) top = { row:r, contribution };
         slipWeighted += r.q.slippageBps * r.amt;
         verts.add(r.meta.vertical);
         const pct = (r.amt / budget) * 100;
@@ -279,17 +297,22 @@
           <td class="num">${Number(r.s.tao_in).toLocaleString(undefined, {maximumFractionDigits:1})} τ</td>
           <td class="num">${r.q.spot.toFixed(6)}</td>
           <td class="num"><strong>${r.amt.toFixed(2)} τ</strong></td>
-          <td><span class="bar-bg"><span class="bar-fill" style="width:${Math.min(100, pct * 2).toFixed(1)}%"></span></span>${pct.toFixed(1)}%</td>
+          <td><span class="bar-bg"><span class="bar-fill" style="width:${pct.toFixed(1)}%"></span></span>${pct.toFixed(1)}%</td>
           <td class="num">${r.q.alphaOut.toFixed(2)}</td>
           <td class="num">${r.q.slippageBps.toFixed(2)} bps</td>
           <td class="num">${(r.s.capacity && r.s.capacity.active_neurons) || 0}/${(r.s.capacity && r.s.capacity.total_neurons) || 256}</td>
+          <td class="num">${contribution.toFixed(4)}</td>
         `;
         tbody.appendChild(tr);
       }
       document.getElementById("m-subnets").textContent = String(rows.length);
       document.getElementById("m-verticals").textContent = `${verts.size} distinct verticals`;
-      document.getElementById("m-alpha").textContent = `${totalAlpha.toFixed(2)} α`;
-      document.getElementById("m-budget").textContent = `For ${budget.toFixed(2)} TAO budget`;
+      const average = slipWeighted / budget;
+      document.getElementById("m-alpha").textContent = average > 0
+        ? `SN${top.row.s.netuid} · ${(100 * top.contribution / average).toFixed(1)}%` : "—";
+      document.getElementById("m-budget").textContent = average > 0
+        ? `${top.contribution.toFixed(4)} bps from ${(100 * top.row.amt / budget).toFixed(1)}% of the budget`
+        : "Below display precision";
       document.getElementById("m-slippage").textContent = `${(slipWeighted / budget).toFixed(2)} bps`;
     }
 
@@ -338,6 +361,15 @@
     }
     document.getElementById("route-btn").addEventListener("click", runOptimize);
     sel.addEventListener("change", runOptimize);
+    document.getElementById("budget-input").addEventListener("input", function () {
+      if (this.validity.valid) runOptimize();
+      else {
+        for (const id of ["m-subnets", "m-verticals", "m-alpha", "m-budget", "m-slippage"]) {
+          document.getElementById(id).textContent = "—";
+        }
+        document.getElementById("route-tbody").replaceChildren();
+      }
+    });
     runOptimize();
     verifyReceipt();
   </script>

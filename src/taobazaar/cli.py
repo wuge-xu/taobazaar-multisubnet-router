@@ -68,8 +68,12 @@ def main(argv: list[str] | None = None) -> int:
         if not ok:
             print(f"Snapshot verification failed: {msg}", file=sys.stderr)
             return 2
-        result = route_budget(snap["subnets"], budget_tao=args.budget, strategy_key=args.strategy)
-        print(json.dumps(result, indent=2, ensure_ascii=False))
+        try:
+            result = route_budget(snap["subnets"], budget_tao=args.budget, strategy_key=args.strategy)
+        except ValueError as exc:
+            p_route.error(str(exc))
+        # A redirected stream may be GBK on Windows. JSON escapes preserve every token symbol.
+        print(json.dumps(result, indent=2, ensure_ascii=True, allow_nan=False))
         return 0
 
     if args.cmd == "verify":

@@ -77,3 +77,14 @@ def test_cli_verify_route_and_render(tmp_path: Path, capsys) -> None:
     html = html_path.read_text(encoding="utf-8")
     assert "TaoBazaar" in html
     assert "crypto.subtle.digest" in html
+
+
+def test_route_json_round_trips_through_windows_pipe(tmp_path: Path, capsys) -> None:
+    snapshot = _make_mock_snapshot()
+    for subnet in snapshot["subnets"]:
+        subnet["token_symbol"] = "ף"
+    save_snapshot(seal_snapshot(snapshot), tmp_path / "snapshot.json")
+    assert cli_main(["route", "--snapshot", str(tmp_path / "snapshot.json")]) == 0
+    raw = capsys.readouterr().out
+    decoded = json.loads(raw.encode("gbk").decode("gbk"))
+    assert decoded["routes"][0]["token_symbol"] == "ף"

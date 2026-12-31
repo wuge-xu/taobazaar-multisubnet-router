@@ -69,3 +69,22 @@ def test_different_strategies_shift_allocations() -> None:
     assert 114 in agent_ids
     assert 80 in frontier_ids
     assert agent_ids != frontier_ids
+
+
+def test_tiny_swaps_keep_precision_and_only_count_funded_pools() -> None:
+    # In this model the exact slippage is delta_tao / tao_in in relative units.
+    q = quote_tao_to_alpha(1e8, 1e9, 0.000001)
+    assert q.slippage_bps == 0.0
+    assert q.alpha_received == pytest.approx(0.000010)
+    for micros in (1, 2, 5, 10, 31, 56, 91, 147, 190007):
+        plan = route_budget(_sample_subnets(), micros / 1e6)
+        rows = plan["routes"]
+        assert all(row["tao_allocated"] > 0 for row in rows)
+        assert sum(round(row["tao_allocated"] * 1e6) for row in rows) == micros
+        assert 1 <= plan["subnets_utilized"] <= min(micros, len(_sample_subnets()))
+
+
+@pytest.mark.parametrize("amount", [float("nan"), float("inf"), -1.0, 0.0, 0.00000001])
+def test_unrepresentable_budget_has_a_clear_error(amount: float) -> None:
+    with pytest.raises(ValueError, match="budget"):
+        route_budget(_sample_subnets(), amount)
